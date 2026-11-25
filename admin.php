@@ -1,4 +1,4 @@
-```php
+
 <?php
 session_start();
 require_once "conexao.php";
@@ -8,8 +8,27 @@ if (!isset($_SESSION["usuario_id"])) {
     exit;
 }
 
-$usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
+// Confere o perfil atualizado no banco.
+try {
+    $stmt = $pdo->prepare("SELECT perfil FROM usuarios WHERE id = ? LIMIT 1");
+    $stmt->execute([(int) $_SESSION["usuario_id"]]);
+    $perfilAtual = $stmt->fetchColumn();
+
+    if ($perfilAtual === false) {
+        session_unset();
+        session_destroy();
+        header("Location: entrar.php");
+        exit;
+    }
+
+    $perfil = (string) $perfilAtual;
+    $_SESSION["perfil"] = $perfil;
+
+} catch (Throwable $e) {
+    error_log("Erro ao validar administrador: " . $e->getMessage());
+    http_response_code(500);
+    exit("Não foi possível validar seu acesso. Tente novamente.");
+}
 
 if ($perfil !== "admin") {
     header("Location: dashboard.php");
@@ -18,7 +37,7 @@ if ($perfil !== "admin") {
 
 $_SESSION["navegacao_admin"] = true;
 
-function h($valor) {
+function h($valor): string {
     return htmlspecialchars((string) ($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
@@ -70,22 +89,40 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administração | Park Point</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --cinza: #667085;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
+        }
+
         * {
+            margin: 0;
+            padding: 0;
             box-sizing: border-box;
         }
 
         body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            background: #f4f7fb;
-            color: #172033;
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
         }
 
         nav {
-            background: #101827;
             min-height: 72px;
             padding: 16px 5%;
+            background: var(--branco);
+            border-bottom: 1px solid var(--borda);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -94,66 +131,70 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         .logo {
-            color: white;
+            color: var(--texto);
             text-decoration: none;
             font-size: 23px;
-            font-weight: bold;
+            font-weight: 800;
             white-space: nowrap;
         }
 
         .logo-p {
-            color: #00aaff;
+            color: var(--azul);
         }
 
         .menu {
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 20px;
             flex-wrap: wrap;
         }
 
         .menu a {
-            color: #e5e7eb;
+            color: var(--texto);
             text-decoration: none;
-            font-size: 14px;
+            font-size: 13px;
+            font-weight: 500;
             transition: .2s;
         }
 
         .menu a:hover,
         .menu a.ativo {
-            color: #00aaff;
+            color: var(--azul-escuro);
         }
 
         .menu a.sair {
-            color: #ff8585;
+            color: var(--vermelho);
         }
 
         .container {
-            max-width: 1150px;
+            width: min(100% - 40px, 1280px);
             margin: 35px auto;
-            padding: 0 20px;
         }
 
         .cabecalho {
-            margin-bottom: 25px;
+            margin-bottom: 28px;
         }
 
         .cabecalho h1 {
             margin: 0 0 8px;
+            font-size: 30px;
+            font-weight: 700;
         }
 
         .cabecalho p {
-            color: #667085;
+            color: var(--cinza);
             margin: 0;
             line-height: 1.6;
+            font-size: 14px;
         }
 
         .secao-titulo {
             margin: 30px 0 15px;
             font-size: 20px;
+            font-weight: 600;
         }
 
-        /* SELETOR DE PAINÉIS */
+        /* NAVEGAÇÃO ENTRE PAINÉIS */
         .paineis {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -163,25 +204,25 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         .painel-link {
             display: block;
-            background: white;
-            color: #172033;
+            background: var(--branco);
+            color: var(--texto);
             text-decoration: none;
             padding: 22px;
             border-radius: 14px;
-            border: 1px solid #e5eaf1;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .04);
+            border: 1px solid var(--borda);
+            box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
             transition: .2s;
         }
 
         .painel-link:hover {
-            border-color: #00aaff;
+            border-color: var(--azul);
             transform: translateY(-3px);
-            box-shadow: 0 8px 22px rgba(0, 170, 255, .12);
+            box-shadow: 0 8px 22px rgba(0, 174, 239, .12);
         }
 
         .painel-link.atual {
-            border: 2px solid #00aaff;
-            background: #f0faff;
+            border: 2px solid var(--azul);
+            background: #F0FAFE;
         }
 
         .painel-icone {
@@ -193,14 +234,13 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .painel-link strong {
             display: block;
             margin-bottom: 8px;
-            font-size: 16px;
+            font-size: 15px;
         }
 
         .painel-link p {
-            margin: 0;
-            color: #667085;
+            color: var(--cinza);
             font-size: 13px;
-            line-height: 1.5;
+            line-height: 1.6;
         }
 
         .marcador-atual {
@@ -208,10 +248,10 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             margin-top: 12px;
             padding: 5px 9px;
             border-radius: 20px;
-            color: #0077a8;
-            background: #dff5ff;
+            color: var(--azul-escuro);
+            background: #E0F5FC;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 600;
         }
 
         /* ESTATÍSTICAS */
@@ -223,36 +263,42 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         .stat {
-            background: white;
+            background: var(--branco);
+            border: 1px solid var(--borda);
             border-radius: 14px;
             padding: 22px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .05);
+            box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
         }
 
         .stat span {
-            color: #667085;
-            font-size: 14px;
+            color: var(--cinza);
+            font-size: 13px;
         }
 
         .stat strong {
             display: block;
-            color: #009fe3;
+            color: var(--azul-escuro);
             font-size: 30px;
+            font-weight: 700;
             margin-top: 10px;
         }
 
         .acoes,
         .secao {
-            background: white;
+            background: var(--branco);
+            border: 1px solid var(--borda);
             border-radius: 16px;
             padding: 25px;
             margin-bottom: 25px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .05);
+            box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
         }
 
         .acoes h2,
         .secao h2 {
             margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 19px;
+            font-weight: 600;
         }
 
         .botoes {
@@ -265,44 +311,48 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             display: inline-block;
             padding: 12px 17px;
             border-radius: 9px;
-            background: #00aaff;
-            color: white;
+            background: var(--azul);
+            color: var(--branco);
             text-decoration: none;
-            font-weight: bold;
-            font-size: 14px;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 13px;
             border: none;
             transition: .2s;
         }
 
         .botao:hover {
-            background: #008dcc;
+            background: var(--azul-escuro);
             transform: translateY(-2px);
         }
 
         .botao.escuro {
-            background: #172033;
+            background: var(--texto);
         }
 
         .botao.escuro:hover {
-            background: #30415d;
+            background: #30415D;
         }
 
         .estabelecimento {
-            border: 1px solid #e4e7ec;
+            border: 1px solid var(--borda);
             border-radius: 13px;
             padding: 22px;
             margin-top: 16px;
-            background: #fafbfc;
+            background: #FAFBFC;
         }
 
         .estabelecimento h3 {
             margin: 0 0 10px;
+            font-size: 17px;
+            font-weight: 600;
         }
 
         .endereco {
-            color: #667085;
+            color: var(--cinza);
             margin-bottom: 18px;
-            line-height: 1.5;
+            line-height: 1.6;
+            font-size: 13px;
         }
 
         .dados {
@@ -312,22 +362,23 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         .dado {
-            background: white;
+            background: var(--branco);
             border-radius: 9px;
             padding: 14px;
-            border: 1px solid #e5e7eb;
+            border: 1px solid var(--borda);
             overflow-wrap: anywhere;
         }
 
         .dado span {
             display: block;
-            color: #667085;
+            color: var(--cinza);
             font-size: 12px;
             margin-bottom: 7px;
         }
 
         .dado strong {
-            font-size: 15px;
+            font-size: 14px;
+            font-weight: 600;
         }
 
         .vagas-status {
@@ -340,43 +391,46 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .status {
             padding: 8px 12px;
             border-radius: 20px;
-            font-size: 13px;
-            font-weight: bold;
+            font-size: 12px;
+            font-weight: 600;
         }
 
         .status.livre {
-            background: #dcfce7;
-            color: #15803d;
+            background: #F0FDF4;
+            color: var(--verde);
         }
 
         .status.ocupada {
-            background: #fee2e2;
-            color: #b91c1c;
+            background: #FEF2F2;
+            color: var(--vermelho);
         }
 
         .vazio {
             text-align: center;
             padding: 35px 15px;
-            color: #667085;
+            color: var(--cinza);
             line-height: 1.6;
+            font-size: 13px;
         }
 
         footer {
             text-align: center;
-            padding: 20px;
-            color: #667085;
-            font-size: 13px;
+            padding: 22px;
+            color: var(--cinza);
+            font-size: 12px;
         }
 
-        @media (max-width: 850px) {
+        @media (max-width: 1000px) {
             .paineis {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
             .stats {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
+        }
 
+        @media (max-width: 850px) {
             nav {
                 flex-direction: column;
                 align-items: flex-start;
@@ -388,18 +442,32 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         @media (max-width: 550px) {
+            .paineis,
             .stats,
             .dados {
                 grid-template-columns: 1fr;
             }
 
             .container {
+                width: calc(100% - 28px);
                 margin-top: 25px;
             }
 
             .acoes,
             .secao {
                 padding: 19px;
+            }
+
+            .cabecalho h1 {
+                font-size: 25px;
+            }
+
+            nav {
+                padding: 15px 20px;
+            }
+
+            .menu {
+                gap: 12px;
             }
         }
     </style>
@@ -460,6 +528,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <h2 class="secao-titulo">Resumo do sistema</h2>
 
     <div class="stats">
+
         <div class="stat">
             <span>Usuários cadastrados</span>
             <strong><?= $totalUsuarios ?></strong>
@@ -479,6 +548,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <span>Vagas livres</span>
             <strong><?= $vagasLivres ?></strong>
         </div>
+
     </div>
 
     <section class="acoes">
@@ -534,6 +604,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
 
                     <div class="dados">
+
                         <div class="dado">
                             <span>Vagas cadastradas</span>
                             <strong><?= $totalVagasEst ?></strong>
@@ -555,6 +626,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <span>Telefone</span>
                             <strong><?= h($est["telefone"]) ?></strong>
                         </div>
+
                     </div>
 
                     <div class="vagas-status">
@@ -576,9 +648,9 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 </main>
 
 <footer>
-    Park Point — Sistema de gerenciamento de estacionamento
+    Park Point &copy; <?= date("Y") ?>
+    — Sistema de gerenciamento de estacionamento
 </footer>
 
 </body>
 </html>
-```

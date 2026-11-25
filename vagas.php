@@ -83,43 +83,49 @@ if ($perfil === "admin") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vagas | Park Point</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
         * {
             box-sizing: border-box;
         }
 
         :root {
-            --azul: #00aaff;
-            --azul-escuro: #008bd1;
-            --navy: #101827;
-            --fundo: #f4f7fb;
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
             --texto: #172033;
             --cinza: #667085;
-            --borda: #e5eaf1;
-            --verde: #16a34a;
-            --vermelho: #dc2626;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
         }
 
         body {
             margin: 0;
-            font-family: Arial, sans-serif;
+            font-family: 'Poppins', sans-serif;
             background: var(--fundo);
             color: var(--texto);
         }
 
         nav {
             min-height: 70px;
-            background: var(--navy);
+            background: var(--branco);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 20px;
             padding: 15px 5%;
             flex-wrap: wrap;
+            border-bottom: 1px solid var(--borda);
+            box-shadow: 0 2px 10px rgba(16, 24, 39, .04);
         }
 
         .logo {
-            color: white;
+            color: var(--texto);
             text-decoration: none;
             font-size: 23px;
             font-weight: 800;
@@ -138,18 +144,19 @@ if ($perfil === "admin") {
         }
 
         .menu a {
-            color: #e5eaf1;
+            color: var(--cinza);
             text-decoration: none;
             padding: 10px 12px;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
+            font-weight: 500;
             transition: .2s;
         }
 
         .menu a:hover,
         .menu a.ativo {
-            background: rgba(0, 170, 255, .14);
-            color: var(--azul);
+            background: #EAF8FF;
+            color: var(--azul-escuro);
         }
 
         .container {
@@ -164,12 +171,14 @@ if ($perfil === "admin") {
         .cabecalho h1 {
             margin: 0 0 10px;
             font-size: 30px;
+            font-weight: 700;
         }
 
         .cabecalho p {
             margin: 0;
             color: var(--cinza);
             line-height: 1.6;
+            font-size: 14px;
         }
 
         .painel-seletor {
@@ -190,8 +199,8 @@ if ($perfil === "admin") {
             background: white;
             color: var(--texto);
             text-decoration: none;
-            font-weight: bold;
-            font-size: 14px;
+            font-weight: 600;
+            font-size: 13px;
             transition: .2s;
         }
 
@@ -201,12 +210,6 @@ if ($perfil === "admin") {
             transform: translateY(-2px);
         }
 
-        .atalho.atual {
-            border-color: var(--azul);
-            background: #eaf8ff;
-            color: #007bb8;
-        }
-
         .cartao {
             background: white;
             border: 1px solid var(--borda);
@@ -214,6 +217,12 @@ if ($perfil === "admin") {
             padding: 24px;
             margin-bottom: 24px;
             box-shadow: 0 4px 15px rgba(16, 24, 39, .04);
+        }
+
+        .cartao h2 {
+            margin-top: 0;
+            font-size: 19px;
+            font-weight: 700;
         }
 
         .estabelecimentos {
@@ -230,7 +239,8 @@ if ($perfil === "admin") {
             border-radius: 10px;
             color: var(--texto);
             text-decoration: none;
-            font-weight: bold;
+            font-weight: 600;
+            font-size: 13px;
             transition: .2s;
         }
 
@@ -253,6 +263,7 @@ if ($perfil === "admin") {
             margin: 9px 0;
             color: var(--cinza);
             line-height: 1.5;
+            font-size: 14px;
         }
 
         .legenda {
@@ -267,7 +278,7 @@ if ($perfil === "admin") {
             align-items: center;
             gap: 8px;
             color: var(--cinza);
-            font-size: 14px;
+            font-size: 13px;
         }
 
         .bolinha {
@@ -285,15 +296,17 @@ if ($perfil === "admin") {
         }
 
         .estacionamento {
-            background: var(--navy);
+            background: #172033;
             padding: 28px;
             border-radius: 16px;
+            box-shadow: 0 5px 18px rgba(16, 24, 39, .08);
         }
 
         .entrada {
             color: white;
             text-align: center;
-            font-weight: bold;
+            font-weight: 600;
+            font-size: 13px;
             padding: 13px;
             margin-bottom: 25px;
             border: 1px dashed #718096;
@@ -317,7 +330,7 @@ if ($perfil === "admin") {
             justify-content: center;
             flex-direction: column;
             text-align: center;
-            font-weight: bold;
+            font-weight: 600;
         }
 
         a.vaga {
@@ -330,7 +343,7 @@ if ($perfil === "admin") {
         }
 
         .vaga.livre:hover {
-            background: #15803d;
+            background: #166534;
             transform: translateY(-3px);
         }
 
@@ -341,12 +354,14 @@ if ($perfil === "admin") {
 
         .numero {
             font-size: 28px;
+            font-weight: 700;
         }
 
         .status {
             margin-top: 9px;
-            font-size: 11px;
+            font-size: 10px;
             line-height: 1.4;
+            font-weight: 600;
         }
 
         .mensagem {
@@ -354,6 +369,7 @@ if ($perfil === "admin") {
             text-align: center;
             color: white;
             line-height: 1.6;
+            font-size: 14px;
         }
 
         .sem-estacionamento {
@@ -364,6 +380,7 @@ if ($perfil === "admin") {
         .sem-estacionamento p {
             color: var(--cinza);
             line-height: 1.6;
+            font-size: 14px;
         }
 
         .botao {
@@ -373,7 +390,8 @@ if ($perfil === "admin") {
             background: var(--azul);
             color: white;
             text-decoration: none;
-            font-weight: bold;
+            font-weight: 600;
+            font-size: 13px;
             transition: .2s;
         }
 
@@ -385,7 +403,7 @@ if ($perfil === "admin") {
             text-align: center;
             padding: 22px;
             color: var(--cinza);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         @media (max-width: 750px) {
@@ -399,6 +417,7 @@ if ($perfil === "admin") {
 
             .menu a {
                 padding: 9px;
+                font-size: 12px;
             }
 
             .vagas {
@@ -579,4 +598,3 @@ if ($perfil === "admin") {
 
 </body>
 </html>
- 

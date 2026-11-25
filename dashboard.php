@@ -1,4 +1,4 @@
-```php
+
 <?php
 session_start();
 require_once "conexao.php";
@@ -25,7 +25,7 @@ $stmt = $pdo->prepare("
 $stmt->execute([$usuario_id]);
 $totalVeiculos = (int) $stmt->fetchColumn();
 
-/* Estacionamentos ativos dos veículos do usuário */
+/* Estacionamentos ativos */
 $stmt = $pdo->prepare("
     SELECT COUNT(*)
     FROM estacionamentos e
@@ -36,7 +36,7 @@ $stmt = $pdo->prepare("
 $stmt->execute([$usuario_id]);
 $totalAtivos = (int) $stmt->fetchColumn();
 
-/* Estacionamento ativo mais recente */
+/* Estacionamentos ativos mais recentes */
 $stmt = $pdo->prepare("
     SELECT
         e.id,
@@ -56,7 +56,7 @@ $stmt = $pdo->prepare("
 $stmt->execute([$usuario_id]);
 $estacionamentosAtivos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-/* Total de veículos disponíveis para consulta */
+/* Veículos do usuário */
 $stmt = $pdo->prepare("
     SELECT id, placa, modelo, cor
     FROM veiculos
@@ -75,181 +75,239 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel do cliente | Park Point</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
         * {
+            margin: 0;
+            padding: 0;
             box-sizing: border-box;
         }
 
-        body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            background: #f4f7fb;
-            color: #172033;
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --azul-claro: #E8F7FD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --secundario: #64748B;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --sombra: 0 8px 25px rgba(15, 23, 42, 0.07);
         }
 
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
+            line-height: 1.6;
+        }
+
+        /* NAVBAR */
+
         nav {
-            min-height: 72px;
-            padding: 16px 5%;
-            background: #101827;
+            width: 100%;
+            min-height: 75px;
+            padding: 12px 25px;
+            background: var(--branco);
+            border-bottom: 1px solid var(--borda);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 20px;
             flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
 
         .logo {
-            color: #fff;
+            display: flex;
+            align-items: center;
+            color: var(--texto);
             text-decoration: none;
-            font-size: 23px;
-            font-weight: bold;
+            font-size: 22px;
+            font-weight: 700;
             white-space: nowrap;
         }
 
         .logo-p {
-            color: #00aaff;
+            color: var(--azul);
         }
 
         .menu {
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 6px;
             flex-wrap: wrap;
         }
 
         .menu a {
-            color: #e5e7eb;
+            color: #475569;
             text-decoration: none;
             font-size: 14px;
-            transition: .2s;
+            font-weight: 600;
+            padding: 10px 12px;
+            border-radius: 8px;
+            transition: 0.2s;
         }
 
         .menu a:hover,
         .menu a.ativo {
-            color: #00aaff;
+            background: var(--azul-claro);
+            color: var(--azul-escuro);
         }
 
         .menu a.sair {
-            color: #ff8585;
+            color: #DC2626;
         }
 
+        .menu a.sair:hover {
+            background: #FEF2F2;
+            color: #B91C1C;
+        }
+
+        /* CONTEÚDO */
+
         .container {
-            max-width: 1150px;
-            margin: 35px auto;
-            padding: 0 20px;
+            max-width: 1200px;
+            margin: auto;
+            padding: 45px 25px;
         }
 
         .cabecalho {
-            margin-bottom: 28px;
+            margin-bottom: 30px;
         }
 
         .cabecalho h1 {
-            margin: 0 0 8px;
+            font-size: 30px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--texto);
         }
 
         .cabecalho p {
-            margin: 0;
-            color: #667085;
-            line-height: 1.6;
+            color: var(--secundario);
+            line-height: 1.7;
         }
+
+        h2 {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--texto);
+            margin-bottom: 18px;
+        }
+
+        /* PAINÉIS */
 
         .paineis {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 16px;
+            gap: 20px;
             margin-bottom: 30px;
         }
 
         .painel-link {
             display: block;
-            padding: 21px;
-            background: #fff;
-            color: #172033;
+            padding: 24px;
+            background: var(--branco);
+            color: var(--texto);
             text-decoration: none;
-            border: 1px solid #e5eaf1;
-            border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .04);
-            transition: .2s;
+            border: 1px solid var(--borda);
+            border-radius: 16px;
+            box-shadow: var(--sombra);
+            transition: 0.2s;
         }
 
         .painel-link:hover {
-            border-color: #00aaff;
-            transform: translateY(-3px);
-            box-shadow: 0 8px 22px rgba(0, 170, 255, .12);
+            border-color: var(--azul);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(0, 174, 239, 0.12);
         }
 
         .painel-link.atual {
-            border: 2px solid #00aaff;
-            background: #f0faff;
+            border: 2px solid var(--azul);
+            background: var(--azul-claro);
         }
 
         .painel-icone {
             display: block;
-            font-size: 26px;
+            font-size: 27px;
             margin-bottom: 12px;
         }
 
         .painel-link strong {
             display: block;
             margin-bottom: 8px;
+            font-size: 16px;
         }
 
         .painel-link p {
-            margin: 0;
-            color: #667085;
+            color: var(--secundario);
             font-size: 13px;
-            line-height: 1.5;
+            line-height: 1.6;
         }
 
         .marcador {
             display: inline-block;
             margin-top: 12px;
-            padding: 5px 9px;
+            padding: 5px 10px;
             border-radius: 20px;
-            background: #dff5ff;
-            color: #0077a8;
+            background: #DDF4FD;
+            color: var(--azul-escuro);
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 700;
         }
+
+        /* ESTATÍSTICAS */
 
         .stats {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-            margin-bottom: 28px;
+            gap: 20px;
+            margin-bottom: 30px;
         }
 
         .stat {
-            padding: 23px;
-            background: #fff;
-            border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .05);
+            padding: 24px;
+            background: var(--branco);
+            border: 1px solid var(--borda);
+            border-radius: 16px;
+            box-shadow: var(--sombra);
         }
 
         .stat span {
-            color: #667085;
+            color: var(--secundario);
             font-size: 14px;
+            font-weight: 500;
         }
 
         .stat strong {
             display: block;
-            margin-top: 10px;
-            color: #009fe3;
-            font-size: 31px;
+            margin-top: 8px;
+            color: var(--azul-escuro);
+            font-size: 32px;
+            font-weight: 700;
         }
 
+        /* SEÇÕES */
+
         .secao {
-            padding: 25px;
+            padding: 26px;
             margin-bottom: 25px;
-            background: #fff;
+            background: var(--branco);
+            border: 1px solid var(--borda);
             border-radius: 16px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .05);
+            box-shadow: var(--sombra);
         }
 
         .secao h2 {
-            margin-top: 0;
-            font-size: 20px;
+            margin-bottom: 20px;
         }
+
+        /* BOTÕES */
 
         .botoes {
             display: flex;
@@ -259,32 +317,34 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         .botao {
             display: inline-block;
-            padding: 12px 17px;
+            padding: 12px 19px;
             border-radius: 9px;
-            background: #00aaff;
-            color: #fff;
+            background: var(--azul);
+            color: var(--branco);
             text-decoration: none;
             font-size: 14px;
-            font-weight: bold;
-            transition: .2s;
+            font-weight: 600;
+            transition: 0.2s;
         }
 
         .botao:hover {
-            background: #008dcc;
+            background: var(--azul-escuro);
             transform: translateY(-2px);
         }
 
         .botao.escuro {
-            background: #172033;
+            background: var(--texto);
         }
 
         .botao.escuro:hover {
-            background: #30415d;
+            background: #30415D;
         }
+
+        /* ITENS */
 
         .item {
             padding: 17px 0;
-            border-bottom: 1px solid #e5e7eb;
+            border-bottom: 1px solid var(--borda);
         }
 
         .item:last-child {
@@ -294,50 +354,81 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .item strong {
             display: block;
             margin-bottom: 6px;
+            color: var(--texto);
+            font-weight: 600;
         }
 
         .item p {
             margin: 4px 0;
-            color: #667085;
+            color: var(--secundario);
             font-size: 14px;
-            line-height: 1.5;
+            line-height: 1.6;
         }
 
         .vazio {
             padding: 18px 0;
-            color: #667085;
-            line-height: 1.6;
+            color: var(--secundario);
+            line-height: 1.7;
         }
 
+        .vazio p {
+            margin-bottom: 15px;
+        }
+
+        /* RODAPÉ */
+
         footer {
-            padding: 20px;
+            padding: 25px;
             text-align: center;
-            color: #667085;
+            background: var(--branco);
+            border-top: 1px solid var(--borda);
+            color: var(--secundario);
             font-size: 13px;
         }
 
-        @media (max-width: 850px) {
+        /* RESPONSIVIDADE */
+
+        @media (max-width: 900px) {
             nav {
                 flex-direction: column;
-                align-items: flex-start;
+                justify-content: center;
+                padding: 15px;
+            }
+
+            .menu {
+                justify-content: center;
             }
 
             .paineis {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
-        @media (max-width: 550px) {
+        @media (max-width: 600px) {
+            .container {
+                padding: 30px 16px;
+            }
+
+            .cabecalho h1 {
+                font-size: 25px;
+            }
+
+            .paineis,
             .stats {
                 grid-template-columns: 1fr;
             }
 
-            .container {
-                margin-top: 25px;
+            .secao {
+                padding: 20px;
             }
 
-            .secao {
-                padding: 19px;
+            .menu {
+                gap: 3px;
+            }
+
+            .menu a {
+                font-size: 12px;
+                padding: 8px;
             }
         }
     </style>
@@ -504,4 +595,3 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 </body>
 </html>
-```

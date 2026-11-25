@@ -1,4 +1,4 @@
-```php
+
 <?php
 session_start();
 require_once "conexao.php";
@@ -66,6 +66,10 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Minhas reservas | Park Point</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
         * {
             margin: 0;
@@ -73,34 +77,47 @@ try {
             box-sizing: border-box;
         }
 
-        body {
-            min-height: 100vh;
-            font-family: Arial, Helvetica, sans-serif;
-            background: #f4f7fb;
-            color: #172033;
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --cinza: #667085;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
         }
 
-        /* MENU */
+        body {
+            min-height: 100vh;
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
+        }
+
+        /* NAVBAR */
 
         header {
             min-height: 76px;
-            padding: 15px 5%;
-            background: #ffffff;
+            padding: 14px 5%;
+            background: var(--branco);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 20px;
             flex-wrap: wrap;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            border-bottom: 1px solid var(--borda);
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
         }
 
         .logo {
             display: inline-flex;
             align-items: center;
             gap: 10px;
-            color: #172554;
+            color: var(--texto);
             text-decoration: none;
-            font-size: 23px;
+            font-size: 22px;
             font-weight: 800;
             white-space: nowrap;
         }
@@ -112,13 +129,13 @@ try {
             align-items: center;
             justify-content: center;
             border-radius: 12px;
-            background: #2563eb;
-            color: #ffffff;
-            font-size: 25px;
+            background: var(--azul);
+            color: var(--branco);
+            font-size: 24px;
         }
 
         .logo-point {
-            color: #2563eb;
+            color: var(--azul-escuro);
         }
 
         nav {
@@ -126,32 +143,32 @@ try {
             align-items: center;
             justify-content: flex-end;
             flex-wrap: wrap;
-            gap: 6px;
+            gap: 5px;
         }
 
         nav a {
-            padding: 10px 11px;
+            padding: 9px 11px;
             border-radius: 8px;
-            color: #475569;
+            color: var(--cinza);
             text-decoration: none;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
-            transition: background .2s, color .2s;
+            transition: 0.2s;
         }
 
         nav a:hover,
         nav a.ativo {
-            background: #eff6ff;
-            color: #2563eb;
+            background: #E8F7FD;
+            color: var(--azul-escuro);
         }
 
         nav a.sair {
-            background: #fff1f2;
-            color: #be123c;
+            background: #FEF2F2;
+            color: var(--vermelho);
         }
 
         nav a.sair:hover {
-            background: #ffe4e6;
+            background: #FEE2E2;
         }
 
         /* CONTEÚDO */
@@ -159,47 +176,52 @@ try {
         main {
             width: 90%;
             max-width: 1100px;
-            margin: 32px auto 45px;
+            margin: 35px auto 45px;
         }
 
         .voltar-area {
-            margin-bottom: 24px;
+            margin-bottom: 25px;
         }
 
         .voltar {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 11px 16px;
-            border: 1px solid #dbeafe;
+            padding: 10px 15px;
+            border: 1px solid var(--borda);
             border-radius: 9px;
-            background: #ffffff;
-            color: #1d4ed8;
+            background: var(--branco);
+            color: var(--azul-escuro);
             text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-            transition: background .2s, transform .2s;
+            font-size: 13px;
+            font-weight: 600;
+            transition: 0.2s;
         }
 
         .voltar:hover {
-            background: #eff6ff;
+            background: #E8F7FD;
+            border-color: var(--azul);
             transform: translateY(-1px);
         }
 
         .cabecalho {
-            margin-bottom: 26px;
+            margin-bottom: 27px;
         }
 
         .cabecalho h1 {
-            margin-bottom: 9px;
-            color: #172554;
-            font-size: 30px;
+            margin-bottom: 8px;
+            color: var(--texto);
+            font-size: 29px;
+            font-weight: 700;
         }
 
         .cabecalho p {
-            color: #64748b;
-            line-height: 1.6;
+            color: var(--cinza);
+            font-size: 14px;
+            line-height: 1.7;
         }
+
+        /* RESUMO */
 
         .resumo {
             display: flex;
@@ -207,29 +229,31 @@ try {
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 12px;
-            padding: 17px 20px;
+            padding: 18px 21px;
             margin-bottom: 22px;
-            border: 1px solid #e5eaf2;
+            border: 1px solid var(--borda);
             border-radius: 12px;
-            background: #ffffff;
+            background: var(--branco);
         }
 
         .resumo strong {
-            color: #172554;
+            color: var(--texto);
+            font-size: 14px;
         }
 
         .resumo span {
-            color: #64748b;
-            font-size: 14px;
+            color: var(--cinza);
+            font-size: 13px;
         }
 
         .mensagem {
             padding: 18px;
             margin-bottom: 20px;
             border-radius: 12px;
-            background: #fff7ed;
-            border: 1px solid #fed7aa;
-            color: #9a3412;
+            background: #FFF7ED;
+            border: 1px solid #FED7AA;
+            color: #9A3412;
+            font-size: 14px;
             line-height: 1.6;
         }
 
@@ -243,11 +267,17 @@ try {
 
         .reserva {
             min-width: 0;
-            padding: 24px;
-            border: 1px solid #e5eaf2;
+            padding: 23px;
+            border: 1px solid var(--borda);
             border-radius: 14px;
-            background: #ffffff;
+            background: var(--branco);
             box-shadow: 0 4px 15px rgba(15, 23, 42, 0.04);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .reserva:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(15, 23, 42, 0.07);
         }
 
         .reserva-topo {
@@ -258,113 +288,125 @@ try {
             gap: 12px;
             padding-bottom: 17px;
             margin-bottom: 18px;
-            border-bottom: 1px solid #edf0f5;
+            border-bottom: 1px solid var(--borda);
         }
 
         .reserva h2 {
-            color: #172554;
-            font-size: 19px;
+            color: var(--texto);
+            font-size: 18px;
+            font-weight: 700;
         }
 
         .status {
             display: inline-block;
-            padding: 7px 10px;
+            padding: 6px 11px;
             border-radius: 20px;
-            font-size: 12px;
-            font-weight: bold;
+            font-size: 11px;
+            font-weight: 700;
             white-space: nowrap;
         }
 
         .status.ativa {
-            background: #dcfce7;
-            color: #166534;
+            background: #DCFCE7;
+            color: var(--verde);
         }
 
         .status.finalizada {
-            background: #e5e7eb;
-            color: #4b5563;
+            background: #F1F5F9;
+            color: #475569;
         }
 
         .detalhe {
-            margin-bottom: 13px;
-            color: #475569;
-            font-size: 14px;
-            line-height: 1.6;
+            margin-bottom: 12px;
+            color: var(--cinza);
+            font-size: 13px;
+            line-height: 1.7;
             overflow-wrap: anywhere;
         }
 
         .detalhe strong {
-            color: #172033;
+            color: var(--texto);
+            font-weight: 600;
         }
+
+        /* CANCELAR */
 
         .cancelar {
             width: 100%;
-            padding: 12px 15px;
-            margin-top: 12px;
-            border: 1px solid #fecaca;
+            padding: 11px 15px;
+            margin-top: 10px;
+            border: 1px solid #FECACA;
             border-radius: 9px;
-            background: #fff1f2;
-            color: #be123c;
+            background: #FEF2F2;
+            color: var(--vermelho);
             font-family: inherit;
-            font-size: 14px;
-            font-weight: bold;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            transition: background .2s, color .2s;
+            transition: 0.2s;
         }
 
         .cancelar:hover {
-            background: #dc2626;
-            color: #ffffff;
+            background: var(--vermelho);
+            color: var(--branco);
         }
 
+        /* ESTADO VAZIO */
+
         .vazio {
-            padding: 35px 24px;
-            border: 1px solid #e5eaf2;
+            padding: 38px 24px;
+            border: 1px solid var(--borda);
             border-radius: 14px;
-            background: #ffffff;
+            background: var(--branco);
             text-align: center;
         }
 
         .vazio h2 {
             margin-bottom: 10px;
-            color: #172554;
+            color: var(--texto);
+            font-size: 20px;
         }
 
         .vazio p {
             max-width: 500px;
             margin: 0 auto 22px;
-            color: #64748b;
-            line-height: 1.6;
+            color: var(--cinza);
+            font-size: 13px;
+            line-height: 1.7;
         }
 
         .botao {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 12px 18px;
+            padding: 12px 19px;
             border: none;
             border-radius: 9px;
-            background: #2563eb;
-            color: #ffffff;
+            background: var(--azul);
+            color: var(--branco);
             text-decoration: none;
             font-family: inherit;
-            font-size: 14px;
-            font-weight: bold;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            transition: background .2s, transform .2s;
+            transition: 0.2s;
         }
 
         .botao:hover {
-            background: #1d4ed8;
+            background: var(--azul-escuro);
             transform: translateY(-1px);
         }
 
+        /* RODAPÉ */
+
         footer {
             padding: 25px 15px;
-            color: #94a3b8;
+            color: #94A3B8;
             text-align: center;
-            font-size: 13px;
+            font-size: 12px;
         }
+
+        /* RESPONSIVIDADE */
 
         @media (max-width: 850px) {
             header {
@@ -393,7 +435,7 @@ try {
             }
 
             .cabecalho h1 {
-                font-size: 25px;
+                font-size: 24px;
             }
 
             .reserva {
@@ -401,8 +443,8 @@ try {
             }
 
             nav a {
-                padding: 9px;
-                font-size: 12px;
+                padding: 8px;
+                font-size: 11px;
             }
         }
     </style>
@@ -435,6 +477,7 @@ try {
 </header>
 
 <main>
+
     <div class="voltar-area">
         <?php if ($perfil === "admin"): ?>
             <a href="admin.php" class="voltar">← Voltar ao painel administrativo</a>
@@ -447,35 +490,52 @@ try {
 
     <section class="cabecalho">
         <h1>Minhas reservas</h1>
-        <p>Olá, <?= h($nome) ?>! Acompanhe suas entradas, saídas e movimentações no estacionamento.</p>
+        <p>
+            Olá, <?= h($nome) ?>!
+            Acompanhe suas entradas, saídas e movimentações no estacionamento.
+        </p>
     </section>
 
     <?php if ($erro !== ""): ?>
+
         <div class="mensagem">
             <?= h($erro) ?>
         </div>
 
     <?php elseif (empty($reservas)): ?>
+
         <div class="vazio">
             <h2>Nenhuma movimentação encontrada</h2>
-            <p>Você ainda não possui registros de estacionamento vinculados aos seus veículos.</p>
+
+            <p>
+                Você ainda não possui registros de estacionamento
+                vinculados aos seus veículos.
+            </p>
+
             <a href="vagas.php" class="botao">Encontrar uma vaga</a>
         </div>
 
     <?php else: ?>
+
         <div class="resumo">
             <strong>Suas movimentações</strong>
+
             <span>
                 <?= count($reservas) ?>
-                <?= count($reservas) === 1 ? "registro encontrado" : "registros encontrados" ?>
+                <?= count($reservas) === 1
+                    ? "registro encontrado"
+                    : "registros encontrados" ?>
             </span>
         </div>
 
         <div class="lista">
+
             <?php foreach ($reservas as $reserva): ?>
+
                 <?php $ativa = empty($reserva["saida"]); ?>
 
                 <article class="reserva">
+
                     <div class="reserva-topo">
                         <h2>Vaga <?= h($reserva["vaga"]) ?></h2>
 
@@ -503,6 +563,7 @@ try {
                         <strong>Entrada:</strong>
                         <?php
                         $entradaTimestamp = strtotime($reserva["entrada"]);
+
                         echo $entradaTimestamp
                             ? h(date("d/m/Y H:i", $entradaTimestamp))
                             : h($reserva["entrada"]);
@@ -511,24 +572,32 @@ try {
 
                     <p class="detalhe">
                         <strong>Saída:</strong>
+
                         <?php if ($ativa): ?>
+
                             Ainda não finalizada
+
                         <?php else: ?>
+
                             <?php
                             $saidaTimestamp = strtotime($reserva["saida"]);
+
                             echo $saidaTimestamp
                                 ? h(date("d/m/Y H:i", $saidaTimestamp))
                                 : h($reserva["saida"]);
                             ?>
+
                         <?php endif; ?>
                     </p>
 
                     <?php if ($ativa): ?>
+
                         <form
                             method="POST"
                             action="cancelar-reserva.php"
                             onsubmit="return confirm('Deseja realmente cancelar esta reserva?');"
                         >
+
                             <input
                                 type="hidden"
                                 name="id"
@@ -544,12 +613,19 @@ try {
                             <button type="submit" class="cancelar">
                                 Cancelar reserva
                             </button>
+
                         </form>
+
                     <?php endif; ?>
+
                 </article>
+
             <?php endforeach; ?>
+
         </div>
+
     <?php endif; ?>
+
 </main>
 
 <footer>
@@ -558,4 +634,3 @@ try {
 
 </body>
 </html>
-```

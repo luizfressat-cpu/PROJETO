@@ -1,4 +1,4 @@
-```php
+
 <?php
 session_start();
 require_once "conexao.php";
@@ -8,7 +8,7 @@ if (!isset($_SESSION["usuario_id"])) {
     exit;
 }
 
-// Confere o perfil atual no banco para evitar usar um perfil antigo da sessão.
+// Confere o perfil atual no banco.
 try {
     $stmt = $pdo->prepare("SELECT nome, perfil FROM usuarios WHERE id = ? LIMIT 1");
     $stmt->execute([(int) $_SESSION["usuario_id"]]);
@@ -31,7 +31,8 @@ try {
     exit("Não foi possível validar seu acesso. Tente novamente.");
 }
 
-if (!in_array($perfil, ["funcionario", "admin"], true)) {
+// Administradores e funcionários podem acessar este painel.
+if (!in_array($perfil, ["admin", "funcionario"], true)) {
     header("Location: dashboard.php");
     exit;
 }
@@ -40,9 +41,13 @@ if (empty($_SESSION["csrf_token"])) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
-function h($valor): string
+function h(mixed $valor): string
 {
-    return htmlspecialchars((string) ($valor ?? ""), ENT_QUOTES, "UTF-8");
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
 $nome = $_SESSION["usuario_nome"] ?? "Funcionário";
@@ -98,6 +103,7 @@ try {
     $erro = "Não foi possível carregar os dados. Confira a conexão e as tabelas do banco.";
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -105,20 +111,40 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel do funcionário | Park Point</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
-        * { box-sizing: border-box; }
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --cinza: #667085;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
         body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            background: #f4f7fb;
-            color: #172033;
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
         }
 
         nav {
             min-height: 72px;
             padding: 16px 5%;
-            background: #101827;
+            background: var(--branco);
+            border-bottom: 1px solid var(--borda);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -127,68 +153,77 @@ try {
         }
 
         .logo {
-            color: #fff;
+            color: var(--texto);
             text-decoration: none;
             font-size: 23px;
-            font-weight: bold;
+            font-weight: 800;
             white-space: nowrap;
         }
 
-        .logo-p { color: #00aaff; }
+        .logo-p {
+            color: var(--azul);
+        }
 
         .menu {
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 20px;
             flex-wrap: wrap;
         }
 
         .menu a {
-            color: #e5e7eb;
+            color: var(--texto);
             text-decoration: none;
-            font-size: 14px;
+            font-size: 13px;
+            font-weight: 500;
             transition: .2s;
         }
 
         .menu a:hover,
-        .menu a.ativo { color: #00aaff; }
-
-        .menu a.sair { color: #ff8585; }
-        .menu a.sair:hover { color: #ff3b3b; }
-
-        .container {
-            max-width: 1150px;
-            margin: 35px auto;
-            padding: 0 20px;
+        .menu a.ativo {
+            color: var(--azul-escuro);
         }
 
-        .cabecalho { margin-bottom: 28px; }
+        .menu a.sair {
+            color: var(--vermelho);
+        }
+
+        .container {
+            width: min(100% - 40px, 1280px);
+            margin: 35px auto;
+        }
+
+        .cabecalho {
+            margin-bottom: 28px;
+        }
 
         .cabecalho h1 {
-            margin: 0 0 8px;
+            margin-bottom: 8px;
             font-size: 30px;
+            font-weight: 700;
         }
 
         .cabecalho p {
-            margin: 0;
-            color: #667085;
+            color: var(--cinza);
             line-height: 1.6;
+            font-size: 14px;
         }
 
         .identificacao {
             display: inline-block;
             margin-top: 14px;
-            padding: 7px 11px;
+            padding: 7px 12px;
             border-radius: 20px;
-            background: #dff5ff;
-            color: #0077a8;
+            background: #E0F5FC;
+            color: var(--azul-escuro);
             font-size: 12px;
-            font-weight: bold;
+            font-weight: 600;
         }
 
         .secao-titulo {
             margin: 30px 0 15px;
             font-size: 20px;
+            font-weight: 600;
         }
 
         .paineis {
@@ -201,24 +236,24 @@ try {
         .painel-link {
             display: block;
             padding: 21px;
-            background: #fff;
-            color: #172033;
+            background: var(--branco);
+            color: var(--texto);
             text-decoration: none;
-            border: 1px solid #e5eaf1;
+            border: 1px solid var(--borda);
             border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(0,0,0,.04);
+            box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
             transition: .2s;
         }
 
         .painel-link:hover {
-            border-color: #00aaff;
+            border-color: var(--azul);
             transform: translateY(-3px);
-            box-shadow: 0 8px 22px rgba(0,170,255,.12);
+            box-shadow: 0 8px 22px rgba(0, 174, 239, .12);
         }
 
         .painel-link.atual {
-            border: 2px solid #00aaff;
-            background: #f0faff;
+            border: 2px solid var(--azul);
+            background: #F0FAFE;
         }
 
         .painel-icone {
@@ -230,13 +265,13 @@ try {
         .painel-link strong {
             display: block;
             margin-bottom: 8px;
+            font-size: 15px;
         }
 
         .painel-link p {
-            margin: 0;
-            color: #667085;
+            color: var(--cinza);
             font-size: 13px;
-            line-height: 1.5;
+            line-height: 1.6;
         }
 
         .marcador {
@@ -244,57 +279,65 @@ try {
             margin-top: 12px;
             padding: 5px 9px;
             border-radius: 20px;
-            background: #dff5ff;
-            color: #0077a8;
+            background: #E0F5FC;
+            color: var(--azul-escuro);
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 600;
         }
 
         .estatisticas {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 16px;
             margin-bottom: 28px;
         }
 
         .cartao {
             padding: 23px;
-            background: #fff;
+            background: var(--branco);
+            border: 1px solid var(--borda);
             border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(0,0,0,.05);
+            box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
         }
 
         .cartao p {
-            color: #667085;
-            font-size: 14px;
-            margin: 0;
+            color: var(--cinza);
+            font-size: 13px;
         }
 
         .cartao h2 {
-            color: #009fe3;
+            color: var(--azul-escuro);
             font-size: 31px;
-            margin: 10px 0 0;
+            font-weight: 700;
+            margin-top: 10px;
         }
 
-        .cartao.livres h2 { color: #15803d; }
-        .cartao.ocupadas h2 { color: #b91c1c; }
+        .cartao.livres h2 {
+            color: var(--verde);
+        }
+
+        .cartao.ocupadas h2 {
+            color: var(--vermelho);
+        }
 
         .secao {
             padding: 25px;
             margin-bottom: 25px;
-            background: #fff;
+            background: var(--branco);
+            border: 1px solid var(--borda);
             border-radius: 16px;
-            box-shadow: 0 4px 16px rgba(0,0,0,.05);
+            box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
         }
 
         .secao h2 {
-            margin-top: 0;
-            font-size: 20px;
+            margin-bottom: 20px;
+            font-size: 19px;
+            font-weight: 600;
         }
 
         .grade-vagas {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
             gap: 12px;
         }
 
@@ -308,26 +351,29 @@ try {
         .vaga strong {
             display: block;
             margin-bottom: 8px;
+            font-size: 13px;
         }
 
         .vaga span {
-            font-size: 12px;
-            font-weight: bold;
+            font-size: 11px;
+            font-weight: 600;
         }
 
         .vaga.livre {
-            background: #f0fdf4;
-            border-color: #bbf7d0;
-            color: #15803d;
+            background: #F0FDF4;
+            border-color: #BBF7D0;
+            color: var(--verde);
         }
 
         .vaga.ocupada {
-            background: #fef2f2;
-            border-color: #fecaca;
-            color: #b91c1c;
+            background: #FEF2F2;
+            border-color: #FECACA;
+            color: var(--vermelho);
         }
 
-        .tabela-container { overflow-x: auto; }
+        .tabela-container {
+            overflow-x: auto;
+        }
 
         table {
             width: 100%;
@@ -335,17 +381,19 @@ try {
             border-collapse: collapse;
         }
 
-        th, td {
+        th,
+        td {
             padding: 14px 10px;
-            border-bottom: 1px solid #e5e7eb;
+            border-bottom: 1px solid var(--borda);
             text-align: left;
-            font-size: 14px;
+            font-size: 13px;
         }
 
         th {
-            color: #667085;
-            background: #f8fafc;
-            font-size: 12px;
+            color: var(--cinza);
+            background: #F8FAFC;
+            font-size: 11px;
+            font-weight: 600;
             text-transform: uppercase;
         }
 
@@ -353,21 +401,25 @@ try {
             padding: 11px 14px;
             border: none;
             border-radius: 9px;
-            background: #00aaff;
-            color: #fff;
-            font-weight: bold;
-            font-size: 13px;
+            background: var(--azul);
+            color: var(--branco);
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 12px;
             cursor: pointer;
             white-space: nowrap;
             transition: .2s;
         }
 
-        .btn-saida:hover { background: #008dcc; }
+        .btn-saida:hover {
+            background: var(--azul-escuro);
+        }
 
         .vazio {
             padding: 22px 0;
             text-align: center;
-            color: #667085;
+            color: var(--cinza);
+            font-size: 13px;
             line-height: 1.6;
         }
 
@@ -375,32 +427,16 @@ try {
             padding: 14px;
             margin-bottom: 22px;
             border-radius: 10px;
-            background: #fff7ed;
-            color: #9a3412;
-        }
-
-        .botao {
-            display: inline-block;
-            padding: 12px 17px;
-            border-radius: 9px;
-            background: #00aaff;
-            color: #fff;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-            transition: .2s;
-        }
-
-        .botao:hover {
-            background: #008dcc;
-            transform: translateY(-2px);
+            background: #FFF7ED;
+            color: #9A3412;
+            font-size: 13px;
         }
 
         footer {
             padding: 22px;
             text-align: center;
-            color: #667085;
-            font-size: 13px;
+            color: var(--cinza);
+            font-size: 12px;
         }
 
         @media (max-width: 850px) {
@@ -411,13 +447,34 @@ try {
         }
 
         @media (max-width: 650px) {
-            .estatisticas { grid-template-columns: 1fr; }
-            .container { margin-top: 25px; }
-            .secao { padding: 19px; }
-            .cabecalho h1 { font-size: 25px; }
+            .estatisticas {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                width: calc(100% - 28px);
+                margin-top: 25px;
+            }
+
+            .secao {
+                padding: 19px;
+            }
+
+            .cabecalho h1 {
+                font-size: 25px;
+            }
+
+            nav {
+                padding: 15px 20px;
+            }
+
+            .menu {
+                gap: 12px;
+            }
         }
     </style>
 </head>
+
 <body>
 
 <nav>
@@ -427,20 +484,26 @@ try {
 
     <div class="menu">
         <a href="funcionario.php" class="ativo">Painel do funcionário</a>
-        <a href="vagas.php">Vagas</a>
 
         <?php if ($perfil === "admin"): ?>
-            <a href="admin.php">Administração</a>
+            <a href="admin.php">Painel administrativo</a>
         <?php endif; ?>
 
+        <a href="vagas.php">Vagas</a>
         <a href="logout.php" class="sair">Sair</a>
     </div>
 </nav>
 
 <main class="container">
+
     <header class="cabecalho">
         <h1>Painel do funcionário</h1>
-        <p>Olá, <?= h($nome) ?>! Gerencie as vagas e acompanhe entradas e saídas dos veículos.</p>
+
+        <p>
+            Olá, <?= h($nome) ?>!
+            Gerencie as vagas e acompanhe entradas e saídas dos veículos.
+        </p>
+
         <span class="identificacao">
             Acesso: <?= $perfil === "admin" ? "Administrador" : "Funcionário" ?>
         </span>
@@ -449,6 +512,7 @@ try {
     <h2 class="secao-titulo">Acesso rápido</h2>
 
     <div class="paineis">
+
         <a href="funcionario.php" class="painel-link atual">
             <span class="painel-icone">🅿️</span>
             <strong>Painel do funcionário</strong>
@@ -466,16 +530,20 @@ try {
             <a href="admin.php" class="painel-link">
                 <span class="painel-icone">⚙️</span>
                 <strong>Painel administrativo</strong>
-                <p>Acesse as ferramentas de administração.</p>
+                <p>Acesse as ferramentas de administração do sistema.</p>
             </a>
         <?php endif; ?>
+
     </div>
 
     <?php if ($erro !== ""): ?>
-        <div class="alerta"><?= h($erro) ?></div>
+        <div class="alerta">
+            <?= h($erro) ?>
+        </div>
     <?php endif; ?>
 
     <section class="estatisticas">
+
         <div class="cartao">
             <p>Total de vagas</p>
             <h2><?= $totalVagas ?></h2>
@@ -490,34 +558,63 @@ try {
             <p>Vagas ocupadas</p>
             <h2><?= $vagasOcupadas ?></h2>
         </div>
+
     </section>
 
     <section class="secao">
+
         <h2>Mapa de vagas</h2>
 
         <?php if (empty($vagas)): ?>
+
             <p class="vazio">Nenhuma vaga cadastrada.</p>
+
         <?php else: ?>
+
             <div class="grade-vagas">
+
                 <?php foreach ($vagas as $vaga): ?>
-                    <?php $ocupada = $vaga["status"] === "ocupada"; ?>
+
+                    <?php
+                    $ocupada = $vaga["status"] === "ocupada";
+                    ?>
+
                     <div class="vaga <?= $ocupada ? "ocupada" : "livre" ?>">
-                        <strong>Vaga <?= h($vaga["numero"]) ?></strong>
-                        <span><?= $ocupada ? "OCUPADA" : "LIVRE" ?></span>
+
+                        <strong>
+                            Vaga <?= h($vaga["numero"]) ?>
+                        </strong>
+
+                        <span>
+                            <?= $ocupada ? "OCUPADA" : "LIVRE" ?>
+                        </span>
+
                     </div>
+
                 <?php endforeach; ?>
+
             </div>
+
         <?php endif; ?>
+
     </section>
 
     <section class="secao">
+
         <h2>Veículos estacionados</h2>
 
         <?php if (empty($veiculosEstacionados)): ?>
-            <p class="vazio">Não há veículos estacionados no momento.</p>
+
+            <p class="vazio">
+                Não há veículos estacionados no momento.
+            </p>
+
         <?php else: ?>
+
             <div class="tabela-container">
+
                 <table>
+
                     <thead>
                         <tr>
                             <th>Placa</th>
@@ -528,43 +625,76 @@ try {
                             <th>Ação</th>
                         </tr>
                     </thead>
+
                     <tbody>
+
                         <?php foreach ($veiculosEstacionados as $veiculo): ?>
+
                             <tr>
+
                                 <td><?= h($veiculo["placa"]) ?></td>
                                 <td><?= h($veiculo["modelo"]) ?></td>
                                 <td><?= h($veiculo["cor"]) ?></td>
                                 <td><?= h($veiculo["vaga"]) ?></td>
+
                                 <td>
                                     <?php
                                     $timestamp = strtotime($veiculo["entrada"] ?? "");
+
                                     echo $timestamp
                                         ? date("d/m/Y H:i", $timestamp)
                                         : h($veiculo["entrada"]);
                                     ?>
                                 </td>
+
                                 <td>
-                                    <form method="POST"
-                                          action="registrar-saida.php"
-                                          onsubmit="return confirm('Deseja registrar a saída deste veículo?');">
-                                        <input type="hidden" name="id" value="<?= (int) $veiculo["id"] ?>">
-                                        <input type="hidden" name="csrf_token" value="<?= h($_SESSION["csrf_token"]) ?>">
-                                        <button class="btn-saida" type="submit">Registrar saída</button>
+
+                                    <form
+                                        method="POST"
+                                        action="registrar-saida.php"
+                                        onsubmit="return confirm('Deseja registrar a saída deste veículo?');"
+                                    >
+
+                                        <input
+                                            type="hidden"
+                                            name="id"
+                                            value="<?= (int) $veiculo["id"] ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= h($_SESSION["csrf_token"]) ?>"
+                                        >
+
+                                        <button class="btn-saida" type="submit">
+                                            Registrar saída
+                                        </button>
+
                                     </form>
+
                                 </td>
+
                             </tr>
+
                         <?php endforeach; ?>
+
                     </tbody>
+
                 </table>
+
             </div>
+
         <?php endif; ?>
+
     </section>
+
 </main>
 
 <footer>
-    Park Point &copy; <?= date("Y") ?> — Sistema de gerenciamento de estacionamento
+    Park Point &copy; <?= date("Y") ?>
+    — Sistema de gerenciamento de estacionamento
 </footer>
 
 </body>
 </html>
-```

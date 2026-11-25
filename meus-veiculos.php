@@ -42,32 +42,38 @@ if ($perfil === "admin") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meus veículos | Park Point</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
         * {
+            margin: 0;
+            padding: 0;
             box-sizing: border-box;
         }
 
         :root {
-            --azul: #00aaff;
-            --azul-escuro: #008bd1;
-            --navy: #101827;
-            --fundo: #f4f7fb;
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
             --texto: #172033;
             --cinza: #667085;
-            --borda: #e5eaf1;
-            --vermelho: #dc2626;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --vermelho: #B91C1C;
         }
 
         body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: 'Poppins', sans-serif;
             background: var(--fundo);
             color: var(--texto);
         }
 
         nav {
             min-height: 70px;
-            background: var(--navy);
+            background: var(--branco);
+            border-bottom: 1px solid var(--borda);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -77,7 +83,7 @@ if ($perfil === "admin") {
         }
 
         .logo {
-            color: white;
+            color: var(--texto);
             text-decoration: none;
             font-size: 23px;
             font-weight: 800;
@@ -96,18 +102,19 @@ if ($perfil === "admin") {
         }
 
         .menu a {
-            color: #e5eaf1;
+            color: var(--cinza);
             text-decoration: none;
             padding: 10px 12px;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
+            font-weight: 500;
             transition: .2s;
         }
 
         .menu a:hover,
         .menu a.ativo {
-            background: rgba(0, 170, 255, .14);
-            color: var(--azul);
+            background: #EAF8FF;
+            color: var(--azul-escuro);
         }
 
         .container {
@@ -125,14 +132,53 @@ if ($perfil === "admin") {
         }
 
         .cabecalho h1 {
-            margin: 0 0 10px;
-            font-size: 30px;
+            margin-bottom: 8px;
+            font-size: 29px;
         }
 
         .cabecalho p {
-            margin: 0;
             color: var(--cinza);
             line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .botoes-topo {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .botao {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 18px;
+            border: none;
+            border-radius: 10px;
+            background: var(--azul);
+            color: white;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: .2s;
+        }
+
+        .botao:hover {
+            background: var(--azul-escuro);
+            transform: translateY(-2px);
+        }
+
+        .botao-secundario {
+            background: white;
+            color: var(--azul-escuro);
+            border: 1px solid var(--borda);
+        }
+
+        .botao-secundario:hover {
+            background: #EAF8FF;
+            border-color: var(--azul);
         }
 
         .painel-seletor {
@@ -152,43 +198,14 @@ if ($perfil === "admin") {
             background: white;
             color: var(--texto);
             text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
+            font-size: 13px;
+            font-weight: 600;
             transition: .2s;
         }
 
         .atalho:hover {
             border-color: var(--azul);
             color: var(--azul-escuro);
-            transform: translateY(-2px);
-        }
-
-        .atalho.atual {
-            background: #eaf8ff;
-            border-color: var(--azul);
-            color: #007bb8;
-        }
-
-        .botao {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 12px 18px;
-            border: none;
-            border-radius: 10px;
-            background: var(--azul);
-            color: white;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: .2s;
-        }
-
-        .botao:hover {
-            background: var(--azul-escuro);
-            transform: translateY(-2px);
         }
 
         .resumo {
@@ -206,7 +223,7 @@ if ($perfil === "admin") {
 
         .resumo span {
             color: var(--cinza);
-            font-size: 14px;
+            font-size: 13px;
         }
 
         .resumo strong {
@@ -232,7 +249,7 @@ if ($perfil === "admin") {
 
         .veiculo-card:hover {
             transform: translateY(-3px);
-            border-color: #b7e8ff;
+            border-color: #B7E8FF;
             box-shadow: 0 10px 24px rgba(16, 24, 39, .08);
         }
 
@@ -250,7 +267,7 @@ if ($perfil === "admin") {
             justify-content: center;
             width: 48px;
             height: 48px;
-            background: #eaf8ff;
+            background: #EAF8FF;
             border-radius: 12px;
             font-size: 25px;
         }
@@ -258,15 +275,15 @@ if ($perfil === "admin") {
         .etiqueta {
             padding: 6px 9px;
             border-radius: 20px;
-            background: #eaf8ff;
-            color: #007bb8;
+            background: #EAF8FF;
+            color: #007BB8;
             font-size: 10px;
-            font-weight: bold;
+            font-weight: 700;
         }
 
         .veiculo-modelo {
-            margin: 0 0 12px;
-            font-size: 20px;
+            margin-bottom: 12px;
+            font-size: 19px;
             overflow-wrap: anywhere;
         }
 
@@ -274,12 +291,13 @@ if ($perfil === "admin") {
             display: inline-block;
             margin-bottom: 18px;
             padding: 8px 11px;
-            border: 2px solid #d5dce6;
+            border: 2px solid #D5DCE6;
             border-radius: 6px;
-            background: #f8fafc;
-            color: var(--navy);
-            font-weight: bold;
+            background: #F8FAFC;
+            color: var(--texto);
+            font-weight: 700;
             letter-spacing: 1px;
+            font-size: 13px;
         }
 
         .veiculo-info {
@@ -294,7 +312,7 @@ if ($perfil === "admin") {
             display: flex;
             justify-content: space-between;
             gap: 12px;
-            font-size: 14px;
+            font-size: 13px;
         }
 
         .info-linha span:first-child {
@@ -322,32 +340,32 @@ if ($perfil === "admin") {
             padding: 10px 8px;
             border-radius: 9px;
             text-decoration: none;
-            font-size: 13px;
-            font-weight: bold;
+            font-size: 12px;
+            font-weight: 600;
             transition: .2s;
         }
 
         .editar {
-            background: #eaf8ff;
-            color: #007bb8;
+            background: #EAF8FF;
+            color: #007BB8;
         }
 
         .editar:hover {
-            background: #d6f1ff;
+            background: #D6F1FF;
         }
 
         .excluir {
-            background: #fef2f2;
+            background: #FEF2F2;
             color: var(--vermelho);
         }
 
         .excluir:hover {
-            background: #fee2e2;
+            background: #FEE2E2;
         }
 
         .vazio {
             background: white;
-            border: 1px dashed #cbd5e1;
+            border: 1px dashed #CBD5E1;
             border-radius: 16px;
             padding: 50px 22px;
             text-align: center;
@@ -359,21 +377,23 @@ if ($perfil === "admin") {
         }
 
         .vazio h2 {
-            margin: 0 0 10px;
+            margin-bottom: 10px;
+            font-size: 21px;
         }
 
         .vazio p {
             max-width: 450px;
             margin: 0 auto 22px;
             color: var(--cinza);
-            line-height: 1.6;
+            line-height: 1.7;
+            font-size: 13px;
         }
 
         footer {
             text-align: center;
             padding: 22px;
             color: var(--cinza);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         @media (max-width: 900px) {
@@ -400,11 +420,15 @@ if ($perfil === "admin") {
             }
 
             .cabecalho h1 {
-                font-size: 26px;
+                font-size: 25px;
             }
 
-            .cabecalho .botao {
+            .botoes-topo {
                 width: 100%;
+            }
+
+            .botoes-topo .botao {
+                flex: 1;
             }
 
             .veiculos-grid {
@@ -447,9 +471,15 @@ if ($perfil === "admin") {
             <p>Gerencie os veículos cadastrados na sua conta.</p>
         </div>
 
-        <a href="cadastrar-veiculo.php" class="botao">
-            + Adicionar veículo
-        </a>
+        <div class="botoes-topo">
+            <a href="catalogo-veiculos.php" class="botao botao-secundario">
+                🔎 Explorar catálogo
+            </a>
+
+            <a href="cadastrar-veiculo.php" class="botao">
+                + Adicionar veículo
+            </a>
+        </div>
     </header>
 
     <div class="painel-seletor">
@@ -474,7 +504,9 @@ if ($perfil === "admin") {
     <?php if ($veiculos): ?>
 
         <div class="veiculos-grid">
+
             <?php foreach ($veiculos as $veiculo): ?>
+
                 <article class="veiculo-card">
 
                     <div class="veiculo-topo">
@@ -491,6 +523,7 @@ if ($perfil === "admin") {
                     </div>
 
                     <div class="veiculo-info">
+
                         <div class="info-linha">
                             <span>Modelo</span>
                             <span><?= h($veiculo["modelo"]) ?></span>
@@ -500,9 +533,11 @@ if ($perfil === "admin") {
                             <span>Cor</span>
                             <span><?= h($veiculo["cor"]) ?></span>
                         </div>
+
                     </div>
 
                     <div class="acoes">
+
                         <a
                             href="editar-veiculos.php?id=<?= (int) $veiculo["id"] ?>"
                             class="acao editar"
@@ -513,24 +548,36 @@ if ($perfil === "admin") {
                             class="acao excluir"
                             onclick="return confirm('Tem certeza que deseja excluir este veículo?');"
                         >🗑️ Excluir</a>
+
                     </div>
 
                 </article>
+
             <?php endforeach; ?>
+
         </div>
 
     <?php else: ?>
 
         <section class="vazio">
             <div class="vazio-icone">🚗</div>
+
             <h2>Nenhum veículo cadastrado</h2>
+
             <p>
-                Cadastre seu primeiro veículo para poder realizar
-                reservas no Park Point.
+                Cadastre seu primeiro veículo manualmente ou explore
+                nosso catálogo para encontrar seu modelo.
             </p>
-            <a href="cadastrar-veiculo.php" class="botao">
-                + Cadastrar veículo
-            </a>
+
+            <div class="botoes-topo" style="justify-content:center;">
+                <a href="catalogo-veiculos.php" class="botao botao-secundario">
+                    🔎 Explorar catálogo
+                </a>
+
+                <a href="cadastrar-veiculo.php" class="botao">
+                    + Cadastrar veículo
+                </a>
+            </div>
         </section>
 
     <?php endif; ?>

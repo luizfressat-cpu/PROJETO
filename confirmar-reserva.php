@@ -25,8 +25,8 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
     global $perfil, $nome;
 
     $sucesso = ($tipo === "sucesso");
-    $corPrincipal = $sucesso ? "#16a34a" : "#dc2626";
-    $corFundo = $sucesso ? "#f0fdf4" : "#fff1f2";
+    $corPrincipal = $sucesso ? "#15803D" : "#B91C1C";
+    $corFundo = $sucesso ? "#F0FDF4" : "#FEF2F2";
     ?>
     <!DOCTYPE html>
     <html lang="pt-BR">
@@ -35,6 +35,10 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= h($titulo) ?> | Park Point</title>
 
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
         <style>
             * {
                 box-sizing: border-box;
@@ -42,11 +46,25 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
                 padding: 0;
             }
 
+            :root {
+                --azul: #00AEEF;
+                --azul-escuro: #087EAD;
+                --fundo: #F4F7FB;
+                --texto: #172033;
+                --cinza: #667085;
+                --branco: #FFFFFF;
+                --borda: #E2E8F0;
+                --verde: #15803D;
+                --vermelho: #B91C1C;
+            }
+
             body {
-                font-family: Arial, Helvetica, sans-serif;
-                background: #f4f7fb;
-                color: #172033;
+                font-family: 'Poppins', sans-serif;
+                background: var(--fundo);
+                color: var(--texto);
                 min-height: 100vh;
+                display: flex;
+                flex-direction: column;
             }
 
             a {
@@ -54,84 +72,94 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
             }
 
             .navbar {
-                background: #111827;
-                padding: 0 30px;
+                width: 100%;
+                background: var(--branco);
+                border-bottom: 1px solid var(--borda);
+                box-shadow: 0 2px 10px rgba(16, 24, 39, .04);
             }
 
             .navbar-content {
-                max-width: 1400px;
-                min-height: 72px;
+                width: min(1400px, 92%);
+                min-height: 70px;
                 margin: auto;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 20px;
+                flex-wrap: wrap;
+                padding: 12px 0;
             }
 
             .logo {
-                color: white;
+                color: var(--texto);
                 font-size: 23px;
                 font-weight: 800;
+                letter-spacing: .5px;
+                white-space: nowrap;
             }
 
             .logo span {
-                color: #00aaff;
+                color: var(--azul);
             }
 
             .nav {
                 display: flex;
+                align-items: center;
                 flex-wrap: wrap;
                 gap: 6px;
             }
 
             .nav a {
-                color: #dbe4ef;
+                color: var(--cinza);
                 padding: 10px 12px;
                 border-radius: 8px;
                 font-size: 13px;
-                font-weight: bold;
+                font-weight: 500;
                 transition: .2s;
+                white-space: nowrap;
             }
 
             .nav a:hover {
-                color: #00aaff;
-                background: #263449;
+                color: var(--azul-escuro);
+                background: #EAF8FF;
             }
 
             .nav .sair {
-                background: #dc2626;
-                color: white;
+                background: #FEF2F2;
+                color: var(--vermelho);
             }
 
             .nav .sair:hover {
-                background: #b91c1c;
+                background: #FEE2E2;
+                color: var(--vermelho);
             }
 
             .container {
-                width: calc(100% - 30px);
-                max-width: 650px;
-                margin: 55px auto;
+                width: min(650px, 92%);
+                margin: 45px auto;
+                flex: 1;
             }
 
             .voltar {
                 display: inline-block;
-                color: #475569;
-                font-weight: bold;
-                font-size: 14px;
+                color: var(--cinza);
+                font-weight: 600;
+                font-size: 13px;
                 margin-bottom: 18px;
+                transition: .2s;
             }
 
             .voltar:hover {
-                color: #0284c7;
+                color: var(--azul-escuro);
             }
 
             .card {
-                background: white;
-                border: 1px solid #e2e8f0;
-                border-radius: 18px;
+                background: var(--branco);
+                border: 1px solid var(--borda);
+                border-radius: 16px;
                 padding: 38px;
                 text-align: center;
-                box-shadow: 0 8px 25px rgba(15, 23, 42, .06);
+                box-shadow: 0 4px 15px rgba(16, 24, 39, .04);
             }
 
             .icone {
@@ -145,18 +173,20 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
                 background: <?= $corFundo ?>;
                 color: <?= $corPrincipal ?>;
                 font-size: 32px;
-                font-weight: bold;
+                font-weight: 700;
             }
 
             h1 {
-                font-size: 26px;
+                font-size: 25px;
+                font-weight: 700;
                 margin-bottom: 12px;
+                color: var(--texto);
             }
 
             .mensagem {
-                color: #64748b;
-                line-height: 1.7;
-                font-size: 15px;
+                color: var(--cinza);
+                line-height: 1.8;
+                font-size: 14px;
                 overflow-wrap: anywhere;
             }
 
@@ -168,51 +198,54 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
 
             .botao {
                 flex: 1;
-                display: inline-block;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
                 padding: 13px 16px;
                 border-radius: 9px;
-                background: #0284c7;
+                background: var(--azul);
                 color: white;
-                font-size: 14px;
-                font-weight: bold;
+                font-size: 13px;
+                font-weight: 600;
                 transition: .2s;
             }
 
             .botao:hover {
-                background: #0369a1;
-                transform: translateY(-2px);
+                background: var(--azul-escuro);
+                transform: translateY(-1px);
             }
 
             .botao.secundario {
-                background: #e2e8f0;
-                color: #172033;
+                background: #F1F5F9;
+                color: var(--texto);
+                border: 1px solid var(--borda);
             }
 
             .botao.secundario:hover {
-                background: #cbd5e1;
+                background: #E2E8F0;
             }
 
             footer {
                 text-align: center;
-                color: #94a3b8;
+                color: var(--cinza);
                 font-size: 12px;
-                padding: 20px;
+                padding: 22px;
             }
 
             @media (max-width: 850px) {
                 .navbar-content {
-                    padding: 15px 0;
+                    align-items: flex-start;
                     flex-direction: column;
                 }
 
                 .nav {
-                    justify-content: center;
+                    width: 100%;
                 }
             }
 
             @media (max-width: 500px) {
-                .navbar {
-                    padding: 0 14px;
+                .nav {
+                    gap: 4px;
                 }
 
                 .nav a {
@@ -220,12 +253,16 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
                     padding: 9px;
                 }
 
+                .container {
+                    margin: 25px auto;
+                }
+
                 .card {
                     padding: 28px 20px;
                 }
 
                 h1 {
-                    font-size: 23px;
+                    font-size: 22px;
                 }
 
                 .botoes {
@@ -244,7 +281,7 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
 
                 <nav class="nav">
                     <?php if ($perfil === "admin"): ?>
-                        <a href="admin.php">Admin</a>
+                        <a href="admin.php">Painel administrativo</a>
                     <?php endif; ?>
 
                     <?php if ($perfil === "funcionario" || $perfil === "admin"): ?>
@@ -322,8 +359,10 @@ $veiculo_id = filter_var(
     ["options" => ["min_range" => 1]]
 );
 
-if ($vaga_id === false || $vaga_id === null ||
-    $veiculo_id === false || $veiculo_id === null) {
+if (
+    $vaga_id === false || $vaga_id === null ||
+    $veiculo_id === false || $veiculo_id === null
+) {
     paginaMensagem(
         "Dados inválidos",
         "Não foi possível identificar a vaga ou o veículo selecionado."

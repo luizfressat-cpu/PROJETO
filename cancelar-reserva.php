@@ -62,6 +62,7 @@ try {
         WHERE id = ?
           AND saida IS NULL
     ");
+
     $stmt->execute([$reserva_id]);
 
     if ($stmt->rowCount() !== 1) {
@@ -77,6 +78,7 @@ try {
         WHERE id = ?
           AND status = 'ocupada'
     ");
+
     $stmt->execute([(int) $reserva["vaga_id"]]);
 
     if ($stmt->rowCount() !== 1) {
@@ -85,12 +87,14 @@ try {
         );
     }
 
+    // Confirma as alterações.
     $pdo->commit();
 
     header("Location: minhas-reservas.php");
     exit;
 
 } catch (Throwable $e) {
+
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
@@ -100,6 +104,7 @@ try {
     );
 
     http_response_code(500);
+
     exit(
         "Não foi possível cancelar o estacionamento. "
         . "Tente novamente."

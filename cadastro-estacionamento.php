@@ -1,4 +1,4 @@
-```php
+
 <?php
 session_start();
 require_once "conexao.php";
@@ -15,6 +15,10 @@ if (($_SESSION["perfil"] ?? "cliente") !== "admin") {
 
 $mensagem = "";
 $tipoMensagem = "";
+
+function h($valor) {
+    return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $nome = trim($_POST["nome"] ?? "");
@@ -151,31 +155,129 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastrar estacionamento | Park Point</title>
-    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
-        .cadastro-estacionamento {
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --cinza: #667085;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
+            min-height: 100vh;
+        }
+
+        nav {
+            min-height: 70px;
+            background: var(--branco);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 15px 5%;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--borda);
+            box-shadow: 0 2px 10px rgba(16, 24, 39, .04);
+        }
+
+        .logo {
+            color: var(--texto);
+            text-decoration: none;
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: .5px;
+            white-space: nowrap;
+        }
+
+        .logo-p {
+            color: var(--azul);
+        }
+
+        .menu {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .menu a {
+            color: var(--cinza);
+            text-decoration: none;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: .2s;
+            white-space: nowrap;
+        }
+
+        .menu a:hover,
+        .menu a.ativo {
+            background: #EAF8FF;
+            color: var(--azul-escuro);
+        }
+
+        .menu .voltar {
+            background: var(--azul);
+            color: white;
+            font-weight: 600;
+        }
+
+        .menu .voltar:hover {
+            background: var(--azul-escuro);
+            color: white;
+        }
+
+        .container {
             width: min(700px, 92%);
-            margin: 40px auto;
-            padding: 30px;
-            background: #fff;
+            margin: 40px auto 50px;
+        }
+
+        .cadastro-estacionamento {
+            background: var(--branco);
+            border: 1px solid var(--borda);
             border-radius: 16px;
-            box-shadow: 0 8px 28px rgba(0,0,0,.08);
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(16, 24, 39, .04);
         }
 
         .cadastro-estacionamento h1 {
             margin-bottom: 8px;
-            color: #172554;
+            color: var(--texto);
+            font-size: 27px;
+            font-weight: 700;
         }
 
-        .cadastro-estacionamento .descricao {
-            margin-bottom: 24px;
-            color: #64748b;
+        .descricao {
+            margin-bottom: 25px;
+            color: var(--cinza);
+            font-size: 14px;
+            line-height: 1.6;
         }
 
         .form-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
+            gap: 18px;
         }
 
         .campo {
@@ -189,77 +291,134 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         .campo label {
+            font-size: 13px;
             font-weight: 600;
-            color: #334155;
+            color: var(--texto);
         }
 
         .campo input {
             width: 100%;
-            padding: 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            font: inherit;
-            box-sizing: border-box;
+            padding: 12px 13px;
+            border: 1px solid var(--borda);
+            border-radius: 9px;
+            background: #FFFFFF;
+            color: var(--texto);
+            font-family: inherit;
+            font-size: 13px;
+            outline: none;
+            transition: .2s;
+        }
+
+        .campo input::placeholder {
+            color: #98A2B3;
         }
 
         .campo input:focus {
-            outline: 2px solid #93c5fd;
-            border-color: #2563eb;
+            border-color: var(--azul);
+            box-shadow: 0 0 0 3px rgba(0, 174, 239, .12);
         }
 
         .acoes {
             display: flex;
             gap: 12px;
-            margin-top: 24px;
+            margin-top: 26px;
             flex-wrap: wrap;
         }
 
         .botao {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             padding: 12px 18px;
             border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: #fff;
-            font-weight: 700;
+            border-radius: 9px;
+            background: var(--azul);
+            color: white;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
             text-decoration: none;
             cursor: pointer;
-            transition: background .2s, transform .2s;
+            transition: .2s;
         }
 
         .botao:hover {
-            background: #1d4ed8;
+            background: var(--azul-escuro);
             transform: translateY(-1px);
         }
 
         .botao-secundario {
-            background: #e2e8f0;
-            color: #1e293b;
+            background: #F1F5F9;
+            color: var(--texto);
+            border: 1px solid var(--borda);
         }
 
         .botao-secundario:hover {
-            background: #cbd5e1;
+            background: #E2E8F0;
+            color: var(--texto);
         }
 
         .mensagem {
-            margin-bottom: 20px;
-            padding: 13px;
-            border-radius: 8px;
+            margin-bottom: 22px;
+            padding: 14px 16px;
+            border-radius: 9px;
+            font-size: 13px;
+            line-height: 1.5;
         }
 
         .mensagem.erro {
-            background: #fee2e2;
-            color: #991b1b;
+            background: #FEF2F2;
+            color: var(--vermelho);
+            border: 1px solid #FECACA;
         }
 
         .mensagem.sucesso {
-            background: #dcfce7;
-            color: #166534;
+            background: #F0FDF4;
+            color: var(--verde);
+            border: 1px solid #BBF7D0;
+        }
+
+        footer {
+            text-align: center;
+            padding: 22px;
+            color: var(--cinza);
+            font-size: 12px;
+        }
+
+        @media (max-width: 900px) {
+            nav {
+                align-items: flex-start;
+            }
+
+            .menu {
+                width: 100%;
+            }
         }
 
         @media (max-width: 600px) {
+            nav {
+                padding: 16px 4%;
+            }
+
+            .menu {
+                gap: 5px;
+            }
+
+            .menu a {
+                padding: 9px;
+                font-size: 12px;
+            }
+
+            .container {
+                margin: 25px auto 35px;
+            }
+
             .cadastro-estacionamento {
                 padding: 20px;
+            }
+
+            .cadastro-estacionamento h1 {
+                font-size: 23px;
             }
 
             .form-grid {
@@ -269,87 +428,167 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             .campo.completo {
                 grid-column: auto;
             }
+
+            .acoes {
+                flex-direction: column;
+            }
+
+            .acoes .botao {
+                width: 100%;
+            }
         }
     </style>
 </head>
 <body>
-    <header>
-        <nav style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 5%;flex-wrap:wrap;">
-            <a href="dashboard.php" style="font-size:24px;font-weight:800;text-decoration:none;color:#2563eb;">
-                P <span style="color:#172554;">Park Point</span>
-            </a>
-            <a href="dashboard.php" class="botao botao-secundario">Voltar ao painel</a>
-        </nav>
-    </header>
 
-    <main class="cadastro-estacionamento">
+<nav>
+    <a href="admin.php" class="logo">
+        <span class="logo-p">P</span>ARK POINT
+    </a>
+
+    <div class="menu">
+        <a href="admin.php" class="voltar">← Voltar ao painel</a>
+        <a href="admin.php">Painel administrativo</a>
+        <a href="funcionario.php">Funcionário</a>
+        <a href="vagas.php">Vagas</a>
+        <a href="cadastro-estacionamento.php" class="ativo">Estacionamentos</a>
+        <a href="logout.php">Sair</a>
+    </div>
+</nav>
+
+<main class="container">
+    <section class="cadastro-estacionamento">
+
         <h1>Cadastrar estacionamento</h1>
-        <p class="descricao">Preencha os dados para registrar um estacionamento no Park Point.</p>
+
+        <p class="descricao">
+            Preencha os dados para registrar um estacionamento no Park Point.
+        </p>
 
         <?php if ($mensagem !== ""): ?>
-            <div class="mensagem <?= htmlspecialchars($tipoMensagem, ENT_QUOTES, 'UTF-8') ?>">
-                <?= htmlspecialchars($mensagem, ENT_QUOTES, 'UTF-8') ?>
+            <div class="mensagem <?= h($tipoMensagem) ?>">
+                <?= h($mensagem) ?>
             </div>
         <?php endif; ?>
 
         <form method="POST" action="cadastro-estacionamento.php">
             <div class="form-grid">
+
                 <div class="campo completo">
                     <label for="nome">Nome do estacionamento</label>
-                    <input type="text" id="nome" name="nome" maxlength="150" required
-                           value="<?= htmlspecialchars($_POST['nome'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="text"
+                        id="nome"
+                        name="nome"
+                        maxlength="150"
+                        required
+                        value="<?= h($_POST['nome'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo">
                     <label for="cnpj">CNPJ (14 números)</label>
-                    <input type="text" id="cnpj" name="cnpj" maxlength="18" required
-                           placeholder="Somente números ou CNPJ formatado"
-                           value="<?= htmlspecialchars($_POST['cnpj'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="text"
+                        id="cnpj"
+                        name="cnpj"
+                        maxlength="18"
+                        required
+                        placeholder="Somente números ou CNPJ formatado"
+                        value="<?= h($_POST['cnpj'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo">
                     <label for="telefone">Telefone</label>
-                    <input type="tel" id="telefone" name="telefone" maxlength="20" required
-                           value="<?= htmlspecialchars($_POST['telefone'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="tel"
+                        id="telefone"
+                        name="telefone"
+                        maxlength="20"
+                        required
+                        value="<?= h($_POST['telefone'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo completo">
                     <label for="endereco">Endereço</label>
-                    <input type="text" id="endereco" name="endereco" maxlength="255" required
-                           value="<?= htmlspecialchars($_POST['endereco'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="text"
+                        id="endereco"
+                        name="endereco"
+                        maxlength="255"
+                        required
+                        value="<?= h($_POST['endereco'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo">
                     <label for="horario_abertura">Horário de abertura</label>
-                    <input type="time" id="horario_abertura" name="horario_abertura" required
-                           value="<?= htmlspecialchars($_POST['horario_abertura'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="time"
+                        id="horario_abertura"
+                        name="horario_abertura"
+                        required
+                        value="<?= h($_POST['horario_abertura'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo">
                     <label for="horario_fechamento">Horário de fechamento</label>
-                    <input type="time" id="horario_fechamento" name="horario_fechamento" required
-                           value="<?= htmlspecialchars($_POST['horario_fechamento'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="time"
+                        id="horario_fechamento"
+                        name="horario_fechamento"
+                        required
+                        value="<?= h($_POST['horario_fechamento'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo">
                     <label for="valor_hora">Valor por hora (R$)</label>
-                    <input type="number" id="valor_hora" name="valor_hora" min="0" step="0.01" required
-                           value="<?= htmlspecialchars($_POST['valor_hora'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="number"
+                        id="valor_hora"
+                        name="valor_hora"
+                        min="0"
+                        step="0.01"
+                        required
+                        value="<?= h($_POST['valor_hora'] ?? '') ?>"
+                    >
                 </div>
 
                 <div class="campo">
                     <label for="total_vagas">Quantidade de vagas</label>
-                    <input type="number" id="total_vagas" name="total_vagas" min="1" max="500" required
-                           value="<?= htmlspecialchars($_POST['total_vagas'] ?? '10', ENT_QUOTES, 'UTF-8') ?>">
+                    <input
+                        type="number"
+                        id="total_vagas"
+                        name="total_vagas"
+                        min="1"
+                        max="500"
+                        required
+                        value="<?= h($_POST['total_vagas'] ?? '10') ?>"
+                    >
                 </div>
+
             </div>
 
             <div class="acoes">
-                <button type="submit" class="botao">Cadastrar estacionamento</button>
-                <a href="dashboard.php" class="botao botao-secundario">Cancelar</a>
+                <button type="submit" class="botao">
+                    Cadastrar estacionamento
+                </button>
+
+                <a href="admin.php" class="botao botao-secundario">
+                    Cancelar
+                </a>
             </div>
         </form>
-    </main>
+    </section>
+</main>
+
+<footer>
+    Park Point © <?= date("Y") ?> — Sistema de gerenciamento de estacionamento
+</footer>
+
 </body>
 </html>
-```
