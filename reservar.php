@@ -1,5 +1,6 @@
+
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -8,15 +9,50 @@ if (!isset($_SESSION["usuario_id"])) {
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
-$nome = $_SESSION["usuario_nome"] ?? "Usuário";
 
+// Consulta os dados atuais do usuário.
+try {
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$usuarioAtual) {
+        $_SESSION = [];
+        session_destroy();
+
+        header("Location: entrar.php");
+        exit;
+    }
+
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
+
+    // Atualiza os dados da sessão.
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
+
+} catch (PDOException $e) {
+    error_log("Erro ao consultar usuário na reserva: " . $e->getMessage());
+
+    http_response_code(500);
+    exit("Não foi possível carregar os dados. Tente novamente.");
+}
+
+// Gera token CSRF.
 if (empty($_SESSION["csrf_token"])) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
+$csrf_token = $_SESSION["csrf_token"];
+
 function h($valor) {
-    return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
+    return htmlspecialchars((string) ($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
 $erro = null;
@@ -24,12 +60,16 @@ $vaga = null;
 $veiculos = [];
 $estacionamentoAtivo = null;
 
-if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === false || (int) $_GET["id"] < 1) {
+$vaga_id = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
+
+if (!$vaga_id || $vaga_id < 1) {
+
     $erro = "A vaga informada é inválida.";
+
 } else {
-    $vaga_id = (int) $_GET["id"];
 
     try {
+
         // Busca os dados da vaga e do estabelecimento.
         $stmt = $pdo->prepare("
             SELECT
@@ -51,22 +91,28 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
         $vaga = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$vaga) {
+
             $erro = "Vaga não encontrada. Escolha outra vaga disponível.";
+
         } elseif ($vaga["status"] !== "livre") {
+
             $erro = "Esta vaga não está mais disponível. Escolha outra vaga.";
+
         } else {
-            // Busca os veículos cadastrados pelo usuário.
+
+            // Busca somente veículos ativos do usuário.
             $stmt = $pdo->prepare("
                 SELECT id, placa, modelo, cor
                 FROM veiculos
                 WHERE usuario_id = ?
+                  AND ativo = 1
                 ORDER BY id DESC
             ");
 
             $stmt->execute([$usuario_id]);
             $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            // Verifica se algum veículo do usuário está estacionado.
+            // Verifica estacionamentos ativos, inclusive de veículos arquivados.
             $stmt = $pdo->prepare("
                 SELECT
                     est.id,
@@ -88,19 +134,40 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
             $stmt->execute([$usuario_id]);
             $estacionamentoAtivo = $stmt->fetch(PDO::FETCH_ASSOC);
         }
+
     } catch (PDOException $e) {
+
+        error_log("Erro ao carregar reserva: " . $e->getMessage());
+
         $erro = "Não foi possível carregar os dados. Tente novamente.";
     }
+}
+
+// Define o painel conforme o perfil atualizado.
+if ($perfil === "admin") {
+    $painel_url = "admin.php";
+    $painel_nome = "Painel administrativo";
+} elseif ($perfil === "funcionario") {
+    $painel_url = "funcionario.php";
+    $painel_nome = "Painel do funcionário";
+} else {
+    $painel_url = "dashboard.php";
+    $painel_nome = "Painel do cliente";
 }
 ?>
 
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Reservar vaga | Park Point</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
         * {
@@ -109,163 +176,148 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
             box-sizing: border-box;
         }
 
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --cinza: #667085;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
+        }
+
         body {
-            font-family: Arial, Helvetica, sans-serif;
-            background: #f4f7fb;
-            color: #172033;
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
             min-height: 100vh;
         }
 
-        a {
-            text-decoration: none;
-        }
-
-        .navbar {
-            width: 100%;
-            background: #111827;
-        }
-
-        .navbar-content {
-            max-width: 1400px;
-            min-height: 72px;
-            margin: auto;
-            padding: 14px 30px;
+        nav {
+            min-height: 70px;
+            background: white;
+            border-bottom: 1px solid var(--borda);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 20px;
+            gap: 18px;
+            padding: 15px 5%;
+            flex-wrap: wrap;
         }
 
         .logo {
-            color: #fff;
+            color: var(--texto);
+            text-decoration: none;
             font-size: 23px;
             font-weight: 800;
-            white-space: nowrap;
         }
 
         .logo span {
-            color: #00aaff;
+            color: var(--azul);
         }
 
-        .nav {
+        .menu {
             display: flex;
             align-items: center;
-            justify-content: flex-end;
+            gap: 6px;
             flex-wrap: wrap;
-            gap: 5px;
         }
 
-        .nav a {
-            color: #dbe4ef;
+        .menu a {
+            color: var(--cinza);
+            text-decoration: none;
             padding: 10px 12px;
             border-radius: 8px;
             font-size: 13px;
-            font-weight: 700;
-            transition: 0.2s;
+            font-weight: 500;
+            transition: .2s;
         }
 
-        .nav a:hover,
-        .nav a.ativo {
-            background: #263449;
-            color: #00aaff;
-        }
-
-        .nav a.sair {
-            background: #dc2626;
-            color: #fff;
-        }
-
-        .nav a.sair:hover {
-            background: #b91c1c;
-            transform: translateY(-2px);
-        }
-
-        .main {
-            padding: 30px 20px 45px;
+        .menu a:hover,
+        .menu a.ativo {
+            background: #EAF8FF;
+            color: var(--azul-escuro);
         }
 
         .container {
-            max-width: 760px;
-            margin: 0 auto;
+            width: min(760px, 92%);
+            margin: 35px auto 50px;
         }
 
         .voltar {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            color: #475569;
-            font-size: 14px;
-            font-weight: 700;
-            padding: 9px 12px;
-            margin-bottom: 18px;
-            border-radius: 9px;
-            transition: 0.2s;
+            color: var(--cinza);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 20px;
         }
 
         .voltar:hover {
-            background: #e2e8f0;
-            color: #0284c7;
-            transform: translateX(-3px);
+            color: var(--azul-escuro);
         }
 
         .cabecalho {
-            background: linear-gradient(135deg, #111827, #1e3a5f);
-            color: #fff;
-            border-radius: 18px;
-            padding: 28px 30px;
+            background: linear-gradient(135deg, #087EAD, #00AEEF);
+            color: white;
+            border-radius: 16px;
+            padding: 28px;
             margin-bottom: 22px;
-            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.10);
         }
 
         .cabecalho h1 {
-            font-size: 28px;
-            margin-bottom: 9px;
+            font-size: 26px;
+            margin-bottom: 8px;
         }
 
         .cabecalho p {
-            color: #d7e0ec;
-            font-size: 14px;
-            line-height: 1.6;
+            color: rgba(255, 255, 255, .9);
+            font-size: 13px;
+            line-height: 1.7;
         }
 
         .card {
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 18px;
-            padding: 28px;
-            box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05);
+            background: white;
+            border: 1px solid var(--borda);
+            border-radius: 16px;
+            padding: 27px;
+            box-shadow: 0 5px 18px rgba(16, 24, 39, .04);
         }
 
         .info {
-            background: #f1f7fc;
-            border: 1px solid #dbeafe;
-            border-radius: 13px;
-            padding: 20px;
-            margin-bottom: 25px;
+            background: #F4FAFE;
+            border: 1px solid #D8EEFA;
+            border-radius: 12px;
+            padding: 19px;
+            margin-bottom: 24px;
         }
 
         .info h2 {
-            color: #172033;
-            font-size: 17px;
-            margin-bottom: 15px;
+            font-size: 16px;
+            margin-bottom: 14px;
         }
 
         .info p {
-            font-size: 14px;
-            line-height: 1.6;
-            margin: 9px 0;
-            color: #475569;
+            color: var(--cinza);
+            font-size: 13px;
+            line-height: 1.8;
+            margin: 7px 0;
             overflow-wrap: anywhere;
         }
 
         .info strong {
-            color: #172033;
+            color: var(--texto);
         }
 
         .preco {
-            color: #0284c7 !important;
-            font-weight: 800;
+            color: var(--azul-escuro) !important;
+            font-weight: 700;
             font-size: 17px !important;
+            margin-top: 12px !important;
         }
 
         .campo {
@@ -274,8 +326,8 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
 
         label {
             display: block;
-            font-weight: 700;
-            font-size: 14px;
+            font-weight: 600;
+            font-size: 13px;
             margin-bottom: 9px;
             color: #334155;
         }
@@ -283,65 +335,67 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
         select {
             width: 100%;
             padding: 14px;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #CBD5E1;
             border-radius: 10px;
-            background: #fff;
-            color: #172033;
-            font-size: 15px;
+            background: white;
+            color: var(--texto);
+            font-family: inherit;
+            font-size: 13px;
             outline: none;
-            transition: 0.2s;
+            transition: .2s;
         }
 
         select:focus {
-            border-color: #00aaff;
-            box-shadow: 0 0 0 3px rgba(0, 170, 255, 0.12);
+            border-color: var(--azul);
+            box-shadow: 0 0 0 3px rgba(0, 174, 239, .12);
         }
 
         .botao {
-            display: inline-flex;
+            display: flex;
             justify-content: center;
             align-items: center;
             width: 100%;
             border: none;
             border-radius: 10px;
             padding: 14px 18px;
-            background: #0284c7;
-            color: #fff;
-            font-size: 15px;
-            font-weight: 800;
+            background: var(--azul);
+            color: white;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
             cursor: pointer;
-            transition: 0.2s;
+            transition: .2s;
         }
 
         .botao:hover {
-            background: #0369a1;
+            background: var(--azul-escuro);
             transform: translateY(-2px);
         }
 
         .mensagem {
-            padding: 18px;
-            border-radius: 12px;
+            padding: 17px;
+            border-radius: 11px;
             margin-bottom: 20px;
-            font-size: 14px;
-            line-height: 1.6;
+            font-size: 13px;
+            line-height: 1.7;
         }
 
         .mensagem.erro {
-            background: #fff1f2;
-            border: 1px solid #fecdd3;
-            color: #9f1239;
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            color: var(--vermelho);
         }
 
         .mensagem.alerta {
-            background: #fffbeb;
-            border: 1px solid #fde68a;
-            color: #92400e;
+            background: #FFFBEB;
+            border: 1px solid #FDE68A;
+            color: #92400E;
         }
 
         .mensagem.sucesso {
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
-            color: #166534;
+            background: #F0FDF4;
+            border: 1px solid #BBF7D0;
+            color: var(--verde);
         }
 
         .mensagem p {
@@ -351,62 +405,55 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
         .link {
             display: inline-block;
             margin-top: 12px;
-            color: #0284c7;
-            font-weight: 800;
-            font-size: 14px;
+            color: var(--azul-escuro);
+            font-weight: 700;
+            font-size: 13px;
+            text-decoration: none;
         }
 
         .link:hover {
-            color: #0369a1;
             text-decoration: underline;
         }
 
         .rodape-card {
-            border-top: 1px solid #e2e8f0;
-            padding-top: 18px;
+            border-top: 1px solid var(--borda);
+            padding-top: 17px;
             margin-top: 20px;
-            color: #64748b;
+            color: var(--cinza);
             font-size: 12px;
-            line-height: 1.6;
+            line-height: 1.7;
         }
 
         footer {
             text-align: center;
             padding: 22px 15px;
-            color: #94a3b8;
+            color: var(--cinza);
             font-size: 12px;
         }
 
-        @media (max-width: 950px) {
-            .navbar-content {
-                flex-direction: column;
+        @media (max-width: 650px) {
+            nav {
+                padding: 15px 4%;
             }
 
-            .nav {
-                justify-content: center;
-            }
-        }
-
-        @media (max-width: 600px) {
-            .navbar-content {
-                padding: 17px 14px;
+            .menu {
+                width: 100%;
             }
 
-            .nav a {
+            .menu a {
                 padding: 9px;
-                font-size: 12px;
             }
 
-            .main {
-                padding: 20px 14px 30px;
+            .container {
+                margin-top: 25px;
             }
 
             .cabecalho {
-                padding: 24px 20px;
+                padding: 23px 20px;
             }
 
             .cabecalho h1 {
-                font-size: 24px;
+                font-size: 23px;
             }
 
             .card {
@@ -422,168 +469,172 @@ if (!isset($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === fals
 
 <body>
 
-<header class="navbar">
-    <div class="navbar-content">
-        <a href="dashboard.php" class="logo">
-            <span>P</span>ARK POINT
-        </a>
+<nav>
+    <a href="<?= h($painel_url) ?>" class="logo">
+        <span>P</span>ARK POINT
+    </a>
 
-        <nav class="nav">
-            <?php if ($perfil === "admin"): ?>
-                <a href="admin.php">Admin</a>
-            <?php endif; ?>
+    <div class="menu">
+        <a href="<?= h($painel_url) ?>"><?= h($painel_nome) ?></a>
+        <a href="vagas.php" class="ativo">Vagas</a>
 
-            <?php if ($perfil === "funcionario" || $perfil === "admin"): ?>
-                <a href="funcionario.php">Funcionário</a>
-            <?php endif; ?>
-
-            <a href="dashboard.php">Início</a>
-            <a href="vagas.php" class="ativo">Vagas</a>
+        <?php if ($perfil === "admin"): ?>
+            <a href="cadastro-estacionamento.php">Estacionamentos</a>
+        <?php elseif ($perfil === "funcionario"): ?>
+            <a href="minhas-reservas.php">Reservas</a>
+        <?php else: ?>
             <a href="meus-veiculos.php">Meus veículos</a>
             <a href="minhas-reservas.php">Minhas reservas</a>
             <a href="historico.php">Histórico</a>
-            <a href="logout.php" class="sair">Sair</a>
-        </nav>
-    </div>
-</header>
-
-<main class="main">
-    <div class="container">
-
-        <a href="vagas.php" class="voltar">← Voltar para as vagas</a>
-
-        <section class="cabecalho">
-            <h1>Reservar vaga 🅿️</h1>
-            <p>
-                Olá, <?= h($nome) ?>! Confira os dados do estacionamento
-                e selecione o veículo que deseja utilizar.
-            </p>
-        </section>
-
-        <?php if ($erro): ?>
-
-            <div class="mensagem erro">
-                <strong><?= h($erro) ?></strong>
-                <p>Volte à lista para consultar as vagas disponíveis.</p>
-                <a href="vagas.php" class="link">Ver vagas disponíveis →</a>
-            </div>
-
-        <?php else: ?>
-
-            <section class="card">
-
-                <div class="info">
-                    <h2>Detalhes da vaga</h2>
-
-                    <p>
-                        <strong>Estacionamento:</strong>
-                        <?= h($vaga["estabelecimento_nome"]) ?>
-                    </p>
-
-                    <p>
-                        <strong>Endereço:</strong>
-                        <?= h($vaga["endereco"]) ?>
-                    </p>
-
-                    <p>
-                        <strong>Número da vaga:</strong>
-                        <?= h($vaga["numero"]) ?>
-                    </p>
-
-                    <p class="preco">
-                        R$ <?= number_format((float)$vaga["valor_hora"], 2, ",", ".") ?> por hora
-                    </p>
-                </div>
-
-                <?php if ($estacionamentoAtivo): ?>
-
-                    <div class="mensagem alerta">
-                        <strong>Você já possui um veículo estacionado.</strong>
-
-                        <p>
-                            Veículo:
-                            <?= h($estacionamentoAtivo["modelo"] ?: "Modelo não informado") ?>
-                            — <?= h($estacionamentoAtivo["placa"]) ?>
-                        </p>
-
-                        <p>
-                            Vaga atual: <?= h($estacionamentoAtivo["numero_vaga"]) ?>.
-                            Finalize esse estacionamento antes de iniciar outro.
-                        </p>
-
-                        <a href="minhas-reservas.php" class="link">
-                            Consultar meu estacionamento →
-                        </a>
-                    </div>
-
-                <?php elseif (empty($veiculos)): ?>
-
-                    <div class="mensagem alerta">
-                        <strong>Você ainda não possui veículos cadastrados.</strong>
-
-                        <p>
-                            Cadastre um veículo para continuar com a reserva.
-                        </p>
-
-                        <a href="cadastro-veiculo.php" class="link">
-                            Cadastrar veículo →
-                        </a>
-                    </div>
-
-                <?php else: ?>
-
-                    <form action="confirmar-reserva.php" method="POST">
-
-                        <input
-                            type="hidden"
-                            name="vaga_id"
-                            value="<?= (int)$vaga["id"] ?>"
-                        >
-
-                        <input
-                            type="hidden"
-                            name="csrf_token"
-                            value="<?= h($_SESSION["csrf_token"]) ?>"
-                        >
-
-                        <div class="campo">
-                            <label for="veiculo_id">Escolha o veículo</label>
-
-                            <select name="veiculo_id" id="veiculo_id" required>
-                                <option value="">Selecione um veículo</option>
-
-                                <?php foreach ($veiculos as $veiculo): ?>
-                                    <option value="<?= (int)$veiculo["id"] ?>">
-                                        <?= h($veiculo["placa"]) ?>
-                                        <?= !empty($veiculo["modelo"]) ? " — " . h($veiculo["modelo"]) : "" ?>
-                                        <?= !empty($veiculo["cor"]) ? " — " . h($veiculo["cor"]) : "" ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <button type="submit" class="botao">
-                            Confirmar reserva
-                        </button>
-
-                        <div class="rodape-card">
-                            Antes de confirmar, confira se selecionou o veículo correto.
-                            A disponibilidade da vaga deverá ser validada novamente
-                            ao processar a reserva.
-                        </div>
-                    </form>
-
-                <?php endif; ?>
-
-            </section>
-
         <?php endif; ?>
 
+        <a href="logout.php">Sair</a>
     </div>
+</nav>
+
+<main class="container">
+
+    <a href="vagas.php" class="voltar">
+        ← Voltar para as vagas
+    </a>
+
+    <section class="cabecalho">
+        <h1>Reservar vaga 🅿️</h1>
+
+        <p>
+            Olá, <?= h($nome) ?>! Confira os dados do estacionamento
+            e selecione o veículo que deseja utilizar.
+        </p>
+    </section>
+
+    <?php if ($erro): ?>
+
+        <div class="mensagem erro">
+            <strong><?= h($erro) ?></strong>
+
+            <p>Volte à lista para consultar as vagas disponíveis.</p>
+
+            <a href="vagas.php" class="link">
+                Ver vagas disponíveis →
+            </a>
+        </div>
+
+    <?php else: ?>
+
+        <section class="card">
+
+            <div class="info">
+                <h2>Detalhes da vaga</h2>
+
+                <p>
+                    <strong>Estacionamento:</strong>
+                    <?= h($vaga["estabelecimento_nome"]) ?>
+                </p>
+
+                <p>
+                    <strong>Endereço:</strong>
+                    <?= h($vaga["endereco"]) ?>
+                </p>
+
+                <p>
+                    <strong>Número da vaga:</strong>
+                    <?= h($vaga["numero"]) ?>
+                </p>
+
+                <p class="preco">
+                    R$ <?= number_format((float) $vaga["valor_hora"], 2, ",", ".") ?> por hora
+                </p>
+            </div>
+
+            <?php if ($estacionamentoAtivo): ?>
+
+                <div class="mensagem alerta">
+                    <strong>Você já possui um veículo estacionado.</strong>
+
+                    <p>
+                        Veículo:
+                        <?= h($estacionamentoAtivo["modelo"] ?: "Modelo não informado") ?>
+                        — <?= h($estacionamentoAtivo["placa"]) ?>
+                    </p>
+
+                    <p>
+                        Vaga atual: <?= h($estacionamentoAtivo["numero_vaga"]) ?>.
+                        Finalize esse estacionamento antes de iniciar outro.
+                    </p>
+
+                    <a href="minhas-reservas.php" class="link">
+                        Consultar meu estacionamento →
+                    </a>
+                </div>
+
+            <?php elseif (empty($veiculos)): ?>
+
+                <div class="mensagem alerta">
+                    <strong>Você ainda não possui veículos ativos cadastrados.</strong>
+
+                    <p>
+                        Cadastre um veículo para continuar com a reserva.
+                    </p>
+
+                    <a href="cadastro-veiculos.php" class="link">
+                        Cadastrar veículo →
+                    </a>
+                </div>
+
+            <?php else: ?>
+
+                <form action="confirmar-reserva.php" method="POST">
+
+                    <input
+                        type="hidden"
+                        name="vaga_id"
+                        value="<?= (int) $vaga["id"] ?>"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= h($csrf_token) ?>"
+                    >
+
+                    <div class="campo">
+                        <label for="veiculo_id">Escolha o veículo</label>
+
+                        <select name="veiculo_id" id="veiculo_id" required>
+                            <option value="">Selecione um veículo</option>
+
+                            <?php foreach ($veiculos as $veiculo): ?>
+                                <option value="<?= (int) $veiculo["id"] ?>">
+                                    <?= h($veiculo["placa"]) ?>
+                                    <?= !empty($veiculo["modelo"]) ? " — " . h($veiculo["modelo"]) : "" ?>
+                                    <?= !empty($veiculo["cor"]) ? " — " . h($veiculo["cor"]) : "" ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="botao">
+                        Confirmar reserva
+                    </button>
+
+                    <div class="rodape-card">
+                        Antes de confirmar, confira se selecionou o veículo correto.
+                        A disponibilidade da vaga e a situação do veículo devem
+                        ser verificadas novamente no processamento da reserva.
+                    </div>
+
+                </form>
+
+            <?php endif; ?>
+
+        </section>
+
+    <?php endif; ?>
+
 </main>
 
 <footer>
-    © <?= date("Y") ?> Park Point — Sistema de gerenciamento de estacionamento.
+    Park Point © <?= date("Y") ?> — Sistema de gerenciamento de estacionamento.
 </footer>
 
 </body>

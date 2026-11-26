@@ -1,22 +1,32 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
+// Verifica se o usuário está autenticado.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
+$usuario_id = (int) $_SESSION["usuario_id"];
+
 // Confere o perfil atualizado no banco.
 try {
-    $stmt = $pdo->prepare("SELECT perfil FROM usuarios WHERE id = ? LIMIT 1");
-    $stmt->execute([(int) $_SESSION["usuario_id"]]);
+    $stmt = $pdo->prepare("
+        SELECT perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([$usuario_id]);
     $perfilAtual = $stmt->fetchColumn();
 
     if ($perfilAtual === false) {
-        session_unset();
+        $_SESSION = [];
         session_destroy();
+
         header("Location: entrar.php");
         exit;
     }
@@ -26,10 +36,12 @@ try {
 
 } catch (Throwable $e) {
     error_log("Erro ao validar administrador: " . $e->getMessage());
+
     http_response_code(500);
     exit("Não foi possível validar seu acesso. Tente novamente.");
 }
 
+// Somente administradores podem acessar esta página.
 if ($perfil !== "admin") {
     header("Location: dashboard.php");
     exit;
@@ -38,62 +50,136 @@ if ($perfil !== "admin") {
 $_SESSION["navegacao_admin"] = true;
 
 function h($valor): string {
-    return htmlspecialchars((string) ($valor ?? ""), ENT_QUOTES, "UTF-8");
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
-/* ESTATÍSTICAS */
-$totalUsuarios = (int) $pdo->query(
-    "SELECT COUNT(*) FROM usuarios"
-)->fetchColumn();
+// Inicializa as estatísticas.
+$totalUsuarios = 0;
+$totalVeiculos = 0;
+$totalEstabelecimentos = 0;
+$totalVagas = 0;
+$vagasLivres = 0;
+$vagasOcupadas = 0;
 
-$totalVeiculos = (int) $pdo->query(
-    "SELECT COUNT(*) FROM veiculos"
-)->fetchColumn();
+$estabelecimentos = [];
 
-$totalEstabelecimentos = (int) $pdo->query(
-    "SELECT COUNT(*) FROM estabelecimentos"
-)->fetchColumn();
+try {
 
-$vagasLivres = (int) $pdo->query(
-    "SELECT COUNT(*) FROM vagas WHERE status = 'livre'"
-)->fetchColumn();
+    // Estatísticas gerais.
+    $totalUsuarios = (int) $pdo->query("
+        SELECT COUNT(*)
+        FROM usuarios
+    ")->fetchColumn();
 
-/* ESTACIONAMENTOS */
-$stmt = $pdo->query("
-    SELECT
-        e.id,
-        e.nome,
-        e.endereco,
-        e.telefone,
-        e.valor_hora,
-        e.total_vagas,
-        COUNT(v.id) AS vagas_cadastradas,
-        SUM(
-            CASE WHEN v.status = 'livre' THEN 1 ELSE 0 END
-        ) AS vagas_livres
-    FROM estabelecimentos e
-    LEFT JOIN vagas v ON v.estabelecimento_id = e.id
-    GROUP BY
-        e.id, e.nome, e.endereco, e.telefone,
-        e.valor_hora, e.total_vagas
-    ORDER BY e.id DESC
-");
+    // Considera somente veículos ativos.
+    $totalVeiculos = (int) $pdo->query("
+        SELECT COUNT(*)
+        FROM veiculos
+        WHERE ativo = 1
+    ")->fetchColumn();
 
-$estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $totalEstabelecimentos = (int) $pdo->query("
+        SELECT COUNT(*)
+        FROM estabelecimentos
+    ")->fetchColumn();
+
+    $totalVagas = (int) $pdo->query("
+        SELECT COUNT(*)
+        FROM vagas
+    ")->fetchColumn();
+
+    $vagasLivres = (int) $pdo->query("
+        SELECT COUNT(*)
+        FROM vagas
+        WHERE status = 'livre'
+    ")->fetchColumn();
+
+    $vagasOcupadas = (int) $pdo->query("
+        SELECT COUNT(*)
+        FROM vagas
+        WHERE status = 'ocupada'
+    ")->fetchColumn();
+
+    // Lista estabelecimentos e seus indicadores.
+    $stmt = $pdo->query("
+        SELECT
+            e.id,
+            e.nome,
+            e.endereco,
+            e.telefone,
+            e.valor_hora,
+            e.total_vagas,
+
+            COUNT(v.id) AS vagas_cadastradas,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN v.status = 'livre' THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS vagas_livres,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN v.status = 'ocupada' THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS vagas_ocupadas
+
+        FROM estabelecimentos e
+
+        LEFT JOIN vagas v
+            ON v.estabelecimento_id = e.id
+
+        GROUP BY
+            e.id,
+            e.nome,
+            e.endereco,
+            e.telefone,
+            e.valor_hora,
+            e.total_vagas
+
+        ORDER BY e.id DESC
+    ");
+
+    $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (Throwable $e) {
+
+    error_log("Erro ao carregar painel administrativo: " . $e->getMessage());
+
+    http_response_code(500);
+    exit("Não foi possível carregar os dados administrativos. Tente novamente.");
+}
+
 ?>
 
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Administração | Park Point</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
+
         :root {
             --azul: #00AEEF;
             --azul-escuro: #087EAD;
@@ -123,6 +209,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             padding: 16px 5%;
             background: var(--branco);
             border-bottom: 1px solid var(--borda);
+
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -176,16 +263,15 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         .cabecalho h1 {
-            margin: 0 0 8px;
+            margin-bottom: 8px;
             font-size: 30px;
             font-weight: 700;
         }
 
         .cabecalho p {
             color: var(--cinza);
-            margin: 0;
-            line-height: 1.6;
             font-size: 14px;
+            line-height: 1.6;
         }
 
         .secao-titulo {
@@ -194,7 +280,6 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             font-weight: 600;
         }
 
-        /* NAVEGAÇÃO ENTRE PAINÉIS */
         .paineis {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -254,7 +339,6 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             font-weight: 600;
         }
 
-        /* ESTATÍSTICAS */
         .stats {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -295,7 +379,6 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         .acoes h2,
         .secao h2 {
-            margin-top: 0;
             margin-bottom: 20px;
             font-size: 19px;
             font-weight: 600;
@@ -343,7 +426,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         .estabelecimento h3 {
-            margin: 0 0 10px;
+            margin-bottom: 10px;
             font-size: 17px;
             font-weight: 600;
         }
@@ -470,12 +553,14 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 gap: 12px;
             }
         }
+
     </style>
 </head>
 
 <body>
 
 <nav>
+
     <a href="admin.php" class="logo">
         <span class="logo-p">P</span>ARK POINT
     </a>
@@ -488,12 +573,14 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <a href="cadastro-estacionamento.php">Novo estacionamento</a>
         <a href="logout.php" class="sair">Sair</a>
     </div>
+
 </nav>
 
 <main class="container">
 
     <header class="cabecalho">
         <h1>Área administrativa</h1>
+
         <p>
             Bem-vindo à administração do Park Point.
             Escolha abaixo qual área deseja acessar.
@@ -535,12 +622,12 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </div>
 
         <div class="stat">
-            <span>Veículos cadastrados</span>
+            <span>Veículos ativos</span>
             <strong><?= $totalVeiculos ?></strong>
         </div>
 
         <div class="stat">
-            <span>Estacionamentos</span>
+            <span>Estacionamentos cadastrados</span>
             <strong><?= $totalEstabelecimentos ?></strong>
         </div>
 
@@ -551,10 +638,38 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     </div>
 
+    <h2 class="secao-titulo">Ocupação das vagas</h2>
+
+    <div class="stats">
+
+        <div class="stat">
+            <span>Total de vagas</span>
+            <strong><?= $totalVagas ?></strong>
+        </div>
+
+        <div class="stat">
+            <span>Vagas ocupadas</span>
+            <strong><?= $vagasOcupadas ?></strong>
+        </div>
+
+        <div class="stat">
+            <span>Vagas livres</span>
+            <strong><?= $vagasLivres ?></strong>
+        </div>
+
+        <div class="stat">
+            <span>Vagas sem esses status</span>
+            <strong><?= max(0, $totalVagas - $vagasLivres - $vagasOcupadas) ?></strong>
+        </div>
+
+    </div>
+
     <section class="acoes">
+
         <h2>Ações rápidas</h2>
 
         <div class="botoes">
+
             <a href="cadastro-estacionamento.php" class="botao">
                 + Novo estacionamento
             </a>
@@ -570,10 +685,13 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <a href="dashboard.php" class="botao escuro">
                 Abrir painel do cliente
             </a>
+
         </div>
+
     </section>
 
     <section class="secao">
+
         <h2>Estacionamentos cadastrados</h2>
 
         <?php if (!$estabelecimentos): ?>
@@ -592,11 +710,12 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                 <?php
                 $totalVagasEst = (int) $est["vagas_cadastradas"];
-                $livres = (int) ($est["vagas_livres"] ?? 0);
-                $ocupadas = max(0, $totalVagasEst - $livres);
+                $livres = (int) $est["vagas_livres"];
+                $ocupadas = (int) $est["vagas_ocupadas"];
                 ?>
 
                 <article class="estabelecimento">
+
                     <h3><?= h($est["nome"]) ?></h3>
 
                     <div class="endereco">
@@ -630,6 +749,7 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
 
                     <div class="vagas-status">
+
                         <span class="status livre">
                             <?= $livres ?> vagas livres
                         </span>
@@ -637,12 +757,15 @@ $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <span class="status ocupada">
                             <?= $ocupadas ?> vagas ocupadas
                         </span>
+
                     </div>
+
                 </article>
 
             <?php endforeach; ?>
 
         <?php endif; ?>
+
     </section>
 
 </main>

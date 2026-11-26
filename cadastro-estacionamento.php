@@ -1,6 +1,6 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -8,69 +8,208 @@ if (!isset($_SESSION["usuario_id"])) {
     exit;
 }
 
-if (($_SESSION["perfil"] ?? "cliente") !== "admin") {
+// Confere o perfil atualizado no banco.
+try {
+    $stmt = $pdo->prepare("
+        SELECT nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([(int) $_SESSION["usuario_id"]]);
+    $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$usuario) {
+        session_unset();
+        session_destroy();
+        header("Location: entrar.php");
+        exit;
+    }
+
+    $_SESSION["perfil"] = $usuario["perfil"];
+    $_SESSION["usuario_nome"] = $usuario["nome"];
+
+} catch (Throwable $e) {
+    error_log("Erro ao validar administrador: " . $e->getMessage());
+    http_response_code(500);
+    exit("Não foi possível validar seu acesso. Tente novamente.");
+}
+
+if ($_SESSION["perfil"] !== "admin") {
     header("Location: dashboard.php");
     exit;
+}
+
+// Proteção CSRF.
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
+
+function h($valor): string
+{
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
+
+// Validação dos dígitos verificadores do CNPJ.
+function cnpjValido(string $cnpj): bool
+{
+    // CNPJ fictício reservado para demonstração do Park Point.
+    if ($cnpj === "00000000000000") {
+        return true;
+    }
+
+    if (strlen($cnpj) !== 14 || preg_match('/^(\d)\1{13}$/', $cnpj)) {
+        return false;
+    }
+
+    $calcularDigito = function (string $base, array $pesos): int {
+        $soma = 0;
+
+        foreach ($pesos as $i => $peso) {
+            $soma += (int) $base[$i] * $peso;
+        }
+
+        $resto = $soma % 11;
+
+        return $resto < 2 ? 0 : 11 - $resto;
+    };
+
+    $pesos1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    $primeiroDigito = $calcularDigito(substr($cnpj, 0, 12), $pesos1);
+
+    $base = substr($cnpj, 0, 12) . $primeiroDigito;
+
+    $pesos2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    $segundoDigito = $calcularDigito($base, $pesos2);
+
+    return substr($cnpj, 12, 2) === $primeiroDigito . $segundoDigito;
 }
 
 $mensagem = "";
 $tipoMensagem = "";
 
-function h($valor) {
-    return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
-}
-
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
     $nome = trim($_POST["nome"] ?? "");
     $cnpj = preg_replace('/\D/', '', $_POST["cnpj"] ?? "");
     $endereco = trim($_POST["endereco"] ?? "");
     $telefone = trim($_POST["telefone"] ?? "");
-    $abertura = $_POST["horario_abertura"] ?? "";
-    $fechamento = $_POST["horario_fechamento"] ?? "";
-    $valorHora = str_replace(",", ".", trim($_POST["valor_hora"] ?? ""));
+    $abertura = trim($_POST["horario_abertura"] ?? "");
+    $fechamento = trim($_POST["horario_fechamento"] ?? "");
+
+    $valorHora = str_replace(
+        ",",
+        ".",
+        trim($_POST["valor_hora"] ?? "")
+    );
+
     $totalVagas = filter_var(
         $_POST["total_vagas"] ?? null,
         FILTER_VALIDATE_INT
     );
 
+    $tokenRecebido = $_POST["csrf_token"] ?? "";
+
     if (
-        $nome === "" || $cnpj === "" || $endereco === "" ||
-        $telefone === "" || $abertura === "" ||
-        $fechamento === "" || $valorHora === ""
+        !is_string($tokenRecebido) ||
+        !hash_equals($_SESSION["csrf_token"], $tokenRecebido)
+    ) {
+        $mensagem = "Sua sessão expirou. Atualize a página e tente novamente.";
+        $tipoMensagem = "erro";
+
+    } elseif (
+        $nome === "" ||
+        $cnpj === "" ||
+        $endereco === "" ||
+        $telefone === "" ||
+        $abertura === "" ||
+        $fechamento === "" ||
+        $valorHora === ""
     ) {
         $mensagem = "Preencha todos os campos.";
         $tipoMensagem = "erro";
-    } elseif (strlen($cnpj) !== 14) {
-        $mensagem = "O CNPJ deve conter 14 números.";
+
+    } elseif (
+        mb_strlen($nome) > 150 ||
+        mb_strlen($endereco) > 255 ||
+        mb_strlen($telefone) > 20
+    ) {
+        $mensagem = "Um ou mais campos ultrapassaram o limite permitido.";
         $tipoMensagem = "erro";
-    } elseif (!is_numeric($valorHora) || (float)$valorHora < 0) {
+
+    } elseif (!cnpjValido($cnpj)) {
+        $mensagem = "Informe um CNPJ válido.";
+        $tipoMensagem = "erro";
+
+    } elseif (
+        !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $abertura) ||
+        !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $fechamento)
+    ) {
+        $mensagem = "Informe horários de abertura e fechamento válidos.";
+        $tipoMensagem = "erro";
+
+    } elseif (
+        !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', $valorHora) ||
+        !is_numeric($valorHora) ||
+        (float) $valorHora < 0
+    ) {
         $mensagem = "Informe um valor por hora válido.";
         $tipoMensagem = "erro";
-    } elseif ($totalVagas === false || $totalVagas < 1 || $totalVagas > 500) {
+
+    } elseif (
+        $totalVagas === false ||
+        $totalVagas < 1 ||
+        $totalVagas > 500
+    ) {
         $mensagem = "Informe entre 1 e 500 vagas.";
         $tipoMensagem = "erro";
+
     } else {
+
         try {
-            $stmt = $pdo->prepare(
-                "SELECT id FROM estabelecimentos WHERE cnpj = ? LIMIT 1"
-            );
+            $pdo->beginTransaction();
+
+            // Verifica se o CNPJ já está cadastrado.
+            $stmt = $pdo->prepare("
+                SELECT id
+                FROM estabelecimentos
+                WHERE cnpj = ?
+                LIMIT 1
+            ");
+
             $stmt->execute([$cnpj]);
 
             if ($stmt->fetch()) {
+                $pdo->rollBack();
+
                 $mensagem = "Este CNPJ já está cadastrado.";
                 $tipoMensagem = "erro";
-            } else {
-                $pdo->beginTransaction();
 
-                $stmt = $pdo->prepare(
-                    "INSERT INTO estabelecimentos
-                    (usuario_id, nome, cnpj, endereco, telefone,
-                    horario_abertura, horario_fechamento, valor_hora, total_vagas)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                );
+            } else {
+
+                // Cadastra o estabelecimento.
+                $stmt = $pdo->prepare("
+                    INSERT INTO estabelecimentos (
+                        usuario_id,
+                        nome,
+                        cnpj,
+                        endereco,
+                        telefone,
+                        horario_abertura,
+                        horario_fechamento,
+                        valor_hora,
+                        total_vagas
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
 
                 $stmt->execute([
-                    (int)$_SESSION["usuario_id"],
+                    (int) $_SESSION["usuario_id"],
                     $nome,
                     $cnpj,
                     $endereco,
@@ -81,47 +220,66 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $totalVagas
                 ]);
 
-                $estabelecimentoId = (int)$pdo->lastInsertId();
+                $estabelecimentoId = (int) $pdo->lastInsertId();
 
-                // Reaproveita vagas antigas ainda sem estabelecimento.
-                $stmt = $pdo->query(
-                    "SELECT id FROM vagas
-                     WHERE estabelecimento_id IS NULL
-                     ORDER BY numero ASC"
-                );
+                // Bloqueia e reaproveita vagas antigas sem estabelecimento.
+                $stmt = $pdo->query("
+                    SELECT id
+                    FROM vagas
+                    WHERE estabelecimento_id IS NULL
+                    ORDER BY numero ASC
+                    FOR UPDATE
+                ");
+
                 $vagasAntigas = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-                $reaproveitar = min($totalVagas, count($vagasAntigas));
-
-                $associar = $pdo->prepare(
-                    "UPDATE vagas
-                     SET estabelecimento_id = ?
-                     WHERE id = ? AND estabelecimento_id IS NULL"
+                $reaproveitar = min(
+                    $totalVagas,
+                    count($vagasAntigas)
                 );
+
+                $associar = $pdo->prepare("
+                    UPDATE vagas
+                    SET estabelecimento_id = ?
+                    WHERE id = ?
+                    AND estabelecimento_id IS NULL
+                ");
 
                 for ($i = 0; $i < $reaproveitar; $i++) {
                     $associar->execute([
                         $estabelecimentoId,
-                        $vagasAntigas[$i]
+                        (int) $vagasAntigas[$i]
                     ]);
                 }
 
-                // Cria apenas as vagas que ainda faltam.
+                // Cria somente as vagas que ainda faltam.
                 $faltam = $totalVagas - $reaproveitar;
 
                 if ($faltam > 0) {
-                    $stmt = $pdo->query(
-                        "SELECT COALESCE(MAX(numero), 0) FROM vagas"
-                    );
-                    $numero = (int)$stmt->fetchColumn() + 1;
 
-                    $novaVaga = $pdo->prepare(
-                        "INSERT INTO vagas (numero, status, estabelecimento_id)
-                         VALUES (?, 'livre', ?)"
-                    );
+                    $stmt = $pdo->query("
+                        SELECT COALESCE(MAX(numero), 0)
+                        FROM vagas
+                        FOR UPDATE
+                    ");
+
+                    $numero = (int) $stmt->fetchColumn() + 1;
+
+                    $novaVaga = $pdo->prepare("
+                        INSERT INTO vagas (
+                            numero,
+                            status,
+                            estabelecimento_id
+                        )
+                        VALUES (?, 'livre', ?)
+                    ");
 
                     for ($i = 0; $i < $faltam; $i++) {
-                        $novaVaga->execute([$numero, $estabelecimentoId]);
+                        $novaVaga->execute([
+                            $numero,
+                            $estabelecimentoId
+                        ]);
+
                         $numero++;
                     }
                 }
@@ -130,34 +288,37 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $mensagem = "Estacionamento cadastrado com sucesso!";
                 $tipoMensagem = "sucesso";
+
+                // Renova o token após o cadastro.
+                $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
             }
         } catch (Throwable $e) {
+
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
             error_log("Erro ao cadastrar estacionamento: " . $e->getMessage());
 
-            $mensagem = "Não foi possível cadastrar o estacionamento.";
-
-            if (in_array($_SERVER["SERVER_NAME"] ?? "", ["localhost", "127.0.0.1"], true)) {
-                $mensagem .= " Detalhes: " . $e->getMessage();
-            }
-
+            $mensagem = "Não foi possível cadastrar o estacionamento. Confira os dados e tente novamente.";
             $tipoMensagem = "erro";
         }
     }
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Cadastrar estacionamento | Park Point</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
@@ -439,6 +600,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     </style>
 </head>
+
 <body>
 
 <nav>
@@ -457,6 +619,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </nav>
 
 <main class="container">
+
     <section class="cadastro-estacionamento">
 
         <h1>Cadastrar estacionamento</h1>
@@ -472,22 +635,31 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php endif; ?>
 
         <form method="POST" action="cadastro-estacionamento.php">
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= h($_SESSION["csrf_token"]) ?>"
+            >
+
             <div class="form-grid">
 
                 <div class="campo completo">
                     <label for="nome">Nome do estacionamento</label>
+
                     <input
                         type="text"
                         id="nome"
                         name="nome"
                         maxlength="150"
                         required
-                        value="<?= h($_POST['nome'] ?? '') ?>"
+                        value="<?= h($_POST["nome"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo">
                     <label for="cnpj">CNPJ (14 números)</label>
+
                     <input
                         type="text"
                         id="cnpj"
@@ -495,58 +667,63 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         maxlength="18"
                         required
                         placeholder="Somente números ou CNPJ formatado"
-                        value="<?= h($_POST['cnpj'] ?? '') ?>"
+                        value="<?= h($_POST["cnpj"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo">
                     <label for="telefone">Telefone</label>
+
                     <input
                         type="tel"
                         id="telefone"
                         name="telefone"
                         maxlength="20"
                         required
-                        value="<?= h($_POST['telefone'] ?? '') ?>"
+                        value="<?= h($_POST["telefone"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo completo">
                     <label for="endereco">Endereço</label>
+
                     <input
                         type="text"
                         id="endereco"
                         name="endereco"
                         maxlength="255"
                         required
-                        value="<?= h($_POST['endereco'] ?? '') ?>"
+                        value="<?= h($_POST["endereco"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo">
                     <label for="horario_abertura">Horário de abertura</label>
+
                     <input
                         type="time"
                         id="horario_abertura"
                         name="horario_abertura"
                         required
-                        value="<?= h($_POST['horario_abertura'] ?? '') ?>"
+                        value="<?= h($_POST["horario_abertura"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo">
                     <label for="horario_fechamento">Horário de fechamento</label>
+
                     <input
                         type="time"
                         id="horario_fechamento"
                         name="horario_fechamento"
                         required
-                        value="<?= h($_POST['horario_fechamento'] ?? '') ?>"
+                        value="<?= h($_POST["horario_fechamento"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo">
                     <label for="valor_hora">Valor por hora (R$)</label>
+
                     <input
                         type="number"
                         id="valor_hora"
@@ -554,12 +731,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         min="0"
                         step="0.01"
                         required
-                        value="<?= h($_POST['valor_hora'] ?? '') ?>"
+                        value="<?= h($_POST["valor_hora"] ?? "") ?>"
                     >
                 </div>
 
                 <div class="campo">
                     <label for="total_vagas">Quantidade de vagas</label>
+
                     <input
                         type="number"
                         id="total_vagas"
@@ -567,13 +745,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         min="1"
                         max="500"
                         required
-                        value="<?= h($_POST['total_vagas'] ?? '10') ?>"
+                        value="<?= h($_POST["total_vagas"] ?? "10") ?>"
                     >
                 </div>
 
             </div>
 
             <div class="acoes">
+
                 <button type="submit" class="botao">
                     Cadastrar estacionamento
                 </button>
@@ -581,9 +760,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 <a href="admin.php" class="botao botao-secundario">
                     Cancelar
                 </a>
+
             </div>
+
         </form>
+
     </section>
+
 </main>
 
 <footer>

@@ -1,6 +1,6 @@
-<?php
 
-session_start();
+<?php
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -9,10 +9,11 @@ if (!isset($_SESSION["usuario_id"])) {
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
+$perfil = $_SESSION["perfil"] ?? "cliente";
 
-$id = isset($_GET["id"]) ? (int) $_GET["id"] : 0;
+$id = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 
-if ($id <= 0) {
+if (!$id || $id <= 0) {
     header("Location: meus-veiculos.php");
     exit;
 }
@@ -20,713 +21,576 @@ if ($id <= 0) {
 $erro = "";
 $sucesso = "";
 
-try {
+// Gera token CSRF.
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
 
-    // Busca o veículo garantindo que pertence ao usuário logado
-    $stmt = $pdo->prepare("
-        SELECT id, placa, modelo, cor
-        FROM veiculos
-        WHERE id = ?
-          AND usuario_id = ?
-    ");
+$csrf_token = $_SESSION["csrf_token"];
 
-    $stmt->execute([$id, $usuario_id]);
+// Busca somente veículo ativo pertencente ao usuário.
+$stmt = $pdo->prepare("
+    SELECT id, placa, modelo, cor
+    FROM veiculos
+    WHERE id = ?
+      AND usuario_id = ?
+      AND ativo = 1
+");
 
-    $veiculo = $stmt->fetch(PDO::FETCH_ASSOC);
+$stmt->execute([$id, $usuario_id]);
+$veiculo = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$veiculo) {
-        header("Location: meus-veiculos.php");
-        exit;
-    }
+if (!$veiculo) {
+    header("Location: meus-veiculos.php");
+    exit;
+}
 
+// Atualização.
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // Atualização
-    if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $token_formulario = $_POST["csrf_token"] ?? "";
 
-        $placa = trim($_POST["placa"] ?? "");
+    if (
+        !is_string($token_formulario) ||
+        !hash_equals($csrf_token, $token_formulario)
+    ) {
+        $erro = "Solicitação inválida. Atualize a página e tente novamente.";
+
+    } else {
+
+        $placa = strtoupper(trim($_POST["placa"] ?? ""));
         $modelo = trim($_POST["modelo"] ?? "");
         $cor = trim($_POST["cor"] ?? "");
 
+        // Mantém os dados digitados no formulário.
+        $veiculo["placa"] = $placa;
+        $veiculo["modelo"] = $modelo;
+        $veiculo["cor"] = $cor;
 
         if ($placa === "" || $modelo === "" || $cor === "") {
 
             $erro = "Preencha todos os campos.";
 
+        } elseif (
+            strlen($placa) > 10 ||
+            strlen($modelo) > 100 ||
+            strlen($cor) > 50
+        ) {
+
+            $erro = "Um ou mais campos ultrapassaram o limite permitido.";
+
+        } elseif (!preg_match('/^[A-Z0-9-]+$/', $placa)) {
+
+            $erro = "A placa contém caracteres inválidos.";
+
         } else {
 
-            // Padroniza a placa
-            $placa = strtoupper($placa);
+            try {
 
-
-            // Verifica se outra pessoa não está usando a mesma placa
-            $stmt = $pdo->prepare("
-                SELECT id
-                FROM veiculos
-                WHERE placa = ?
-                  AND id != ?
-            ");
-
-            $stmt->execute([$placa, $id]);
-
-            if ($stmt->fetch()) {
-
-                $erro = "Essa placa já está cadastrada.";
-
-            } else {
-
+                // Verifica se a placa já está cadastrada em outro veículo.
                 $stmt = $pdo->prepare("
-                    UPDATE veiculos
-                    SET placa = ?, modelo = ?, cor = ?
-                    WHERE id = ?
-                      AND usuario_id = ?
+                    SELECT id
+                    FROM veiculos
+                    WHERE placa = ?
+                      AND id <> ?
+                    LIMIT 1
                 ");
 
-                $stmt->execute([
-                    $placa,
-                    $modelo,
-                    $cor,
-                    $id,
-                    $usuario_id
-                ]);
+                $stmt->execute([$placa, $id]);
 
-                $sucesso = "Veículo atualizado com sucesso!";
+                if ($stmt->fetch()) {
 
+                    $erro = "Essa placa já está cadastrada.";
 
-                // Atualiza os dados exibidos no formulário
-                $veiculo["placa"] = $placa;
-                $veiculo["modelo"] = $modelo;
-                $veiculo["cor"] = $cor;
+                } else {
+
+                    // Atualiza somente veículo ativo do usuário.
+                    $stmt = $pdo->prepare("
+                        UPDATE veiculos
+                        SET placa = ?,
+                            modelo = ?,
+                            cor = ?
+                        WHERE id = ?
+                          AND usuario_id = ?
+                          AND ativo = 1
+                    ");
+
+                    $stmt->execute([
+                        $placa,
+                        $modelo,
+                        $cor,
+                        $id,
+                        $usuario_id
+                    ]);
+
+                    // Confirma que o veículo ainda existe e está ativo.
+                    $stmt = $pdo->prepare("
+                        SELECT id
+                        FROM veiculos
+                        WHERE id = ?
+                          AND usuario_id = ?
+                          AND ativo = 1
+                    ");
+
+                    $stmt->execute([$id, $usuario_id]);
+
+                    if (!$stmt->fetch()) {
+
+                        header("Location: meus-veiculos.php");
+                        exit;
+
+                    }
+
+                    $sucesso = "Veículo atualizado com sucesso!";
+                }
+
+            } catch (PDOException $e) {
+
+                error_log("Erro ao atualizar veículo: " . $e->getMessage());
+
+                $erro = "Ocorreu um erro ao atualizar o veículo. Tente novamente.";
             }
         }
     }
-
-} catch (PDOException $e) {
-
-    $erro = "Ocorreu um erro ao atualizar o veículo.";
 }
 
+function h($valor) {
+    return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
+}
+
+// Define o painel conforme o perfil.
+if ($perfil === "admin") {
+    $painel_url = "admin.php";
+    $painel_nome = "Painel administrativo";
+} elseif ($perfil === "funcionario") {
+    $painel_url = "funcionario.php";
+    $painel_nome = "Painel do funcionário";
+} else {
+    $painel_url = "dashboard.php";
+    $painel_nome = "Painel do cliente";
+}
 ?>
 
 <!DOCTYPE html>
-
 <html lang="pt-BR">
 
 <head>
-
-
-<meta charset="UTF-8">
-
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Editar Veículo - Park Point</title>
-
-<style>
-
-    * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-    }
-
-    body {
-        font-family: Arial, Helvetica, sans-serif;
-        background: #f3f6fa;
-        color: #172033;
-        min-height: 100vh;
-    }
-
-    a {
-        text-decoration: none;
-    }
-
-
-    /* NAVBAR */
-
-    .navbar {
-        width: 100%;
-        min-height: 68px;
-        background: #111827;
-    }
-
-    .navbar-content {
-        min-height: 68px;
-
-        padding: 0 32px;
-
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .logo {
-        color: white;
-
-        font-size: 24px;
-        font-weight: 800;
-    }
-
-    .logo span {
-        color: #60a5fa;
-    }
-
-    .nav {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-    }
-
-    .nav a {
-        color: #dbe4ef;
-
-        font-size: 14px;
-        font-weight: 600;
-
-        padding: 10px 13px;
-
-        border-radius: 8px;
-
-        transition: 0.2s;
-    }
-
-    .nav a:hover {
-        background: #273449;
-        color: white;
-    }
-
-    .nav .sair {
-        background: #dc2626;
-        color: white;
-        margin-left: 5px;
-    }
-
-    .nav .sair:hover {
-        background: #b91c1c;
-    }
-
-
-    /* CONTEÚDO */
-
-    .main {
-        width: 100%;
-        padding: 30px;
-    }
-
-    .container {
-        width: 100%;
-        max-width: 850px;
-        margin: 0 auto;
-    }
-
-
-    /* VOLTAR */
-
-    .voltar {
-        display: inline-flex;
-
-        align-items: center;
-
-        gap: 8px;
-
-        color: #475569;
-
-        font-size: 14px;
-        font-weight: 700;
-
-        padding: 8px 12px 8px 7px;
-
-        margin-bottom: 18px;
-
-        border-radius: 9px;
-
-        transition: 0.2s;
-    }
-
-    .voltar:hover {
-        background: #e2e8f0;
-
-        color: #111827;
-
-        transform: translateX(-3px);
-    }
-
-    .seta {
-        font-size: 22px;
-    }
-
-
-    /* CARD */
-
-    .card {
-        background: white;
-
-        border: 1px solid #e2e8f0;
-
-        border-radius: 20px;
-
-        overflow: hidden;
-
-        box-shadow:
-            0 10px 30px rgba(15, 23, 42, 0.08);
-    }
-
-
-    /* CABEÇALHO DO CARD */
-
-    .card-header {
-        background: linear-gradient(
-            135deg,
-            #111827,
-            #1e3a5f
-        );
-
-        color: white;
-
-        padding: 32px;
-    }
-
-    .icone {
-        width: 55px;
-        height: 55px;
-
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        background: rgba(255, 255, 255, 0.12);
-
-        border-radius: 14px;
-
-        font-size: 27px;
-
-        margin-bottom: 18px;
-    }
-
-    .card-header h1 {
-        font-size: 28px;
-
-        margin-bottom: 7px;
-    }
-
-    .card-header p {
-        color: #d7e0ec;
-
-        font-size: 14px;
-
-        line-height: 1.5;
-    }
-
-
-    /* FORMULÁRIO */
-
-    .form {
-        padding: 32px;
-    }
-
-    .campo {
-        margin-bottom: 21px;
-    }
-
-    .campo label {
-        display: block;
-
-        color: #334155;
-
-        font-size: 13px;
-        font-weight: 700;
-
-        margin-bottom: 8px;
-    }
-
-    .campo input {
-        width: 100%;
-
-        height: 48px;
-
-        padding: 0 14px;
-
-        border: 1px solid #cbd5e1;
-
-        border-radius: 10px;
-
-        background: #f8fafc;
-
-        color: #172033;
-
-        font-size: 14px;
-
-        outline: none;
-
-        transition: 0.2s;
-    }
-
-    .campo input:focus {
-        border-color: #2563eb;
-
-        background: white;
-
-        box-shadow:
-            0 0 0 3px rgba(37, 99, 235, 0.10);
-    }
-
-
-    /* MENSAGENS */
-
-    .mensagem {
-        padding: 13px 15px;
-
-        border-radius: 10px;
-
-        font-size: 13px;
-
-        font-weight: 600;
-
-        margin-bottom: 20px;
-    }
-
-    .erro {
-        background: #fff1f2;
-
-        border: 1px solid #fecdd3;
-
-        color: #be123c;
-    }
-
-    .sucesso {
-        background: #f0fdf4;
-
-        border: 1px solid #bbf7d0;
-
-        color: #15803d;
-    }
-
-
-    /* BOTÕES */
-
-    .botoes {
-        display: flex;
-
-        gap: 12px;
-
-        margin-top: 28px;
-    }
-
-    .botao {
-        flex: 1;
-
-        min-height: 48px;
-
-        border: none;
-
-        border-radius: 10px;
-
-        display: flex;
-
-        align-items: center;
-
-        justify-content: center;
-
-        font-size: 14px;
-
-        font-weight: 700;
-
-        cursor: pointer;
-
-        transition: 0.2s;
-    }
-
-    .salvar {
-        background: #2563eb;
-
-        color: white;
-    }
-
-    .salvar:hover {
-        background: #1d4ed8;
-
-        transform: translateY(-2px);
-    }
-
-    .cancelar {
-        background: #f1f5f9;
-
-        color: #475569;
-
-        border: 1px solid #e2e8f0;
-    }
-
-    .cancelar:hover {
-        background: #e2e8f0;
-
-        color: #111827;
-    }
-
-
-    /* INFORMAÇÃO */
-
-    .info {
-        margin-top: 20px;
-
-        padding: 14px 16px;
-
-        background: #eff6ff;
-
-        border: 1px solid #dbeafe;
-
-        border-radius: 10px;
-
-        color: #1e40af;
-
-        font-size: 12px;
-
-        line-height: 1.5;
-    }
-
-
-    /* RESPONSIVO */
-
-    @media (max-width: 700px) {
-
-        .navbar-content {
-            padding: 14px 15px;
-
-            flex-direction: column;
-
-            gap: 12px;
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Editar veículo | Park Point</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
 
-        .nav {
+        :root {
+            --azul: #00AEEF;
+            --azul-escuro: #087EAD;
+            --fundo: #F4F7FB;
+            --texto: #172033;
+            --cinza: #667085;
+            --branco: #FFFFFF;
+            --borda: #E2E8F0;
+            --verde: #15803D;
+            --vermelho: #B91C1C;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--fundo);
+            color: var(--texto);
+            min-height: 100vh;
+        }
+
+        nav {
+            min-height: 70px;
+            background: white;
+            border-bottom: 1px solid var(--borda);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 15px 5%;
             flex-wrap: wrap;
-
-            justify-content: center;
         }
 
-        .main {
-            padding: 18px 15px 35px;
+        .logo {
+            color: var(--texto);
+            text-decoration: none;
+            font-size: 23px;
+            font-weight: 800;
+        }
+
+        .logo span {
+            color: var(--azul);
+        }
+
+        .menu {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .menu a {
+            color: var(--cinza);
+            text-decoration: none;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: .2s;
+        }
+
+        .menu a:hover,
+        .menu a.ativo {
+            background: #EAF8FF;
+            color: var(--azul-escuro);
+        }
+
+        .container {
+            width: min(760px, 92%);
+            margin: 35px auto 50px;
+        }
+
+        .voltar {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+            color: var(--cinza);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .voltar:hover {
+            color: var(--azul-escuro);
+        }
+
+        .card {
+            background: white;
+            border: 1px solid var(--borda);
+            border-radius: 17px;
+            overflow: hidden;
+            box-shadow: 0 6px 22px rgba(16, 24, 39, .05);
         }
 
         .card-header {
-            padding: 27px 23px;
+            padding: 30px;
+            background: linear-gradient(135deg, #087EAD, #00AEEF);
+            color: white;
+        }
+
+        .icone {
+            width: 53px;
+            height: 53px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, .18);
+            border-radius: 13px;
+            font-size: 27px;
+            margin-bottom: 17px;
+        }
+
+        .card-header h1 {
+            font-size: 25px;
+            margin-bottom: 7px;
+        }
+
+        .card-header p {
+            color: rgba(255, 255, 255, .9);
+            font-size: 13px;
+            line-height: 1.6;
         }
 
         .form {
-            padding: 25px 20px;
+            padding: 30px;
         }
 
-    }
+        .campo {
+            margin-bottom: 21px;
+        }
 
+        .campo label {
+            display: block;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
 
-    @media (max-width: 480px) {
+        .campo input {
+            width: 100%;
+            height: 49px;
+            padding: 0 14px;
+            border: 1px solid #CBD5E1;
+            border-radius: 10px;
+            background: #F8FAFC;
+            color: var(--texto);
+            font-family: inherit;
+            font-size: 13px;
+            outline: none;
+            transition: .2s;
+        }
+
+        .campo input:focus {
+            border-color: var(--azul);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(0, 174, 239, .12);
+        }
+
+        .mensagem {
+            padding: 13px 15px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .erro {
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            color: var(--vermelho);
+        }
+
+        .sucesso {
+            background: #F0FDF4;
+            border: 1px solid #BBF7D0;
+            color: var(--verde);
+        }
 
         .botoes {
-            flex-direction: column;
+            display: flex;
+            gap: 12px;
+            margin-top: 28px;
         }
 
-    }
+        .botao {
+            flex: 1;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: .2s;
+        }
 
-</style>
+        .salvar {
+            background: var(--azul);
+            color: white;
+        }
 
+        .salvar:hover {
+            background: var(--azul-escuro);
+            transform: translateY(-2px);
+        }
 
+        .cancelar {
+            background: #F1F5F9;
+            color: #475569;
+            border: 1px solid var(--borda);
+        }
+
+        .cancelar:hover {
+            background: #E2E8F0;
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 14px 16px;
+            background: #EAF8FF;
+            border: 1px solid #C8EDFF;
+            border-radius: 10px;
+            color: #087EAD;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        footer {
+            text-align: center;
+            padding: 22px;
+            color: var(--cinza);
+            font-size: 12px;
+        }
+
+        @media (max-width: 650px) {
+            nav {
+                padding: 15px 4%;
+            }
+
+            .menu {
+                width: 100%;
+            }
+
+            .menu a {
+                padding: 9px;
+            }
+
+            .container {
+                margin-top: 25px;
+            }
+
+            .card-header {
+                padding: 25px 22px;
+            }
+
+            .form {
+                padding: 24px 20px;
+            }
+
+            .botoes {
+                flex-direction: column;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<header class="navbar">
-
-
-<div class="navbar-content">
-
-
-    <a href="dashboard.php" class="logo">
-        Park <span>Point</span>
+<nav>
+    <a href="<?= h($painel_url) ?>" class="logo">
+        <span>P</span>ARK POINT
     </a>
 
+    <div class="menu">
+        <a href="<?= h($painel_url) ?>"><?= h($painel_nome) ?></a>
+        <a href="vagas.php">Vagas</a>
 
-    <nav class="nav">
+        <?php if ($perfil === "admin"): ?>
+            <a href="cadastro-estacionamento.php">Estacionamentos</a>
+        <?php elseif ($perfil === "funcionario"): ?>
+            <a href="minhas-reservas.php">Reservas</a>
+        <?php else: ?>
+            <a href="meus-veiculos.php" class="ativo">Meus veículos</a>
+            <a href="minhas-reservas.php">Reservas</a>
+            <a href="historico.php">Histórico</a>
+        <?php endif; ?>
 
-        <a href="dashboard.php">
-            Início
-        </a>
+        <a href="logout.php">Sair</a>
+    </div>
+</nav>
 
-        <a href="vagas.php">
-            Vagas
-        </a>
-
-        <a href="minhas-reservas.php">
-            Minhas Reservas
-        </a>
-
-        <a href="historico.php">
-            Histórico
-        </a>
-
-        <a href="logout.php" class="sair">
-            Sair
-        </a>
-
-    </nav>
-
-
-</div>
-```
-
-</header>
-
-<main class="main">
-
-
-<div class="container">
-
+<main class="container">
 
     <a href="meus-veiculos.php" class="voltar">
-
-        <span class="seta">
-            ←
-        </span>
-
-        Voltar para meus veículos
-
+        ← Voltar para meus veículos
     </a>
-
 
     <section class="card">
 
-
         <div class="card-header">
+            <div class="icone">🚗</div>
 
-            <div class="icone">
-                🚗
-            </div>
-
-            <h1>
-                Editar veículo
-            </h1>
+            <h1>Editar veículo</h1>
 
             <p>
-                Atualize as informações do seu veículo
-                cadastrado no Park Point.
+                Atualize as informações do seu veículo cadastrado no Park Point.
             </p>
-
         </div>
 
+        <form method="POST" class="form">
 
-        <form
-            method="POST"
-            class="form"
-        >
-
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= h($csrf_token) ?>"
+            >
 
             <?php if ($erro !== ""): ?>
-
                 <div class="mensagem erro">
-                    <?= htmlspecialchars($erro) ?>
+                    <?= h($erro) ?>
                 </div>
-
             <?php endif; ?>
-
 
             <?php if ($sucesso !== ""): ?>
-
                 <div class="mensagem sucesso">
-                    <?= htmlspecialchars($sucesso) ?>
+                    <?= h($sucesso) ?>
                 </div>
-
             <?php endif; ?>
 
-
             <div class="campo">
-
-                <label for="placa">
-                    Placa
-                </label>
+                <label for="placa">Placa</label>
 
                 <input
                     type="text"
                     id="placa"
                     name="placa"
-                    value="<?= htmlspecialchars($veiculo["placa"]) ?>"
+                    value="<?= h($veiculo["placa"]) ?>"
                     maxlength="10"
                     placeholder="Ex.: ABC1D23"
                     required
                 >
-
             </div>
 
-
             <div class="campo">
-
-                <label for="modelo">
-                    Modelo
-                </label>
+                <label for="modelo">Modelo</label>
 
                 <input
                     type="text"
                     id="modelo"
                     name="modelo"
-                    value="<?= htmlspecialchars($veiculo["modelo"]) ?>"
+                    value="<?= h($veiculo["modelo"]) ?>"
+                    maxlength="100"
                     placeholder="Ex.: Chevrolet Onix"
                     required
                 >
-
             </div>
 
-
             <div class="campo">
-
-                <label for="cor">
-                    Cor
-                </label>
+                <label for="cor">Cor</label>
 
                 <input
                     type="text"
                     id="cor"
                     name="cor"
-                    value="<?= htmlspecialchars($veiculo["cor"]) ?>"
+                    value="<?= h($veiculo["cor"]) ?>"
+                    maxlength="50"
                     placeholder="Ex.: Preto"
                     required
                 >
-
             </div>
 
-
             <div class="botoes">
-
-                <a
-                    href="meus-veiculos.php"
-                    class="botao cancelar"
-                >
+                <a href="meus-veiculos.php" class="botao cancelar">
                     Cancelar
                 </a>
 
-
-                <button
-                    type="submit"
-                    class="botao salvar"
-                >
+                <button type="submit" class="botao salvar">
                     Salvar alterações
                 </button>
-
             </div>
-
 
             <div class="info">
-
-                💡 As alterações serão salvas
-                automaticamente no seu cadastro.
-
+                💡 As alterações serão salvas no cadastro do veículo.
+                O histórico de estacionamentos será preservado.
             </div>
-
 
         </form>
 
-
     </section>
-
-
-</div>
-
 
 </main>
 
-</body>
+<footer>
+    Park Point © <?= date("Y") ?> — Sistema de gerenciamento de estacionamento
+</footer>
 
+</body>
 </html>

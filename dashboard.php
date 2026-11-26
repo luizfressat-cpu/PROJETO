@@ -1,6 +1,6 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -73,6 +73,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Painel do cliente | Park Point</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,17 +93,22 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             --azul-claro: #E8F7FD;
             --fundo: #F4F7FB;
             --texto: #172033;
-            --secundario: #64748B;
+            --secundario: #667085;
             --branco: #FFFFFF;
             --borda: #E2E8F0;
-            --sombra: 0 8px 25px rgba(15, 23, 42, 0.07);
+            --verde: #15803D;
+            --sombra: 0 8px 25px rgba(15, 23, 42, 0.05);
         }
 
         body {
-            font-family: 'Poppins', sans-serif;
+            font-family: "Poppins", sans-serif;
             background: var(--fundo);
             color: var(--texto);
             line-height: 1.6;
+        }
+
+        a {
+            text-decoration: none;
         }
 
         /* NAVBAR */
@@ -110,7 +116,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         nav {
             width: 100%;
             min-height: 75px;
-            padding: 12px 25px;
+            padding: 12px 30px;
             background: var(--branco);
             border-bottom: 1px solid var(--borda);
             display: flex;
@@ -126,10 +132,10 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .logo {
             display: flex;
             align-items: center;
+            gap: 3px;
             color: var(--texto);
-            text-decoration: none;
-            font-size: 22px;
-            font-weight: 700;
+            font-size: 21px;
+            font-weight: 800;
             white-space: nowrap;
         }
 
@@ -140,17 +146,16 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .menu {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             flex-wrap: wrap;
         }
 
         .menu a {
             color: #475569;
-            text-decoration: none;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             padding: 10px 12px;
-            border-radius: 8px;
+            border-radius: 9px;
             transition: 0.2s;
         }
 
@@ -174,29 +179,28 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .container {
             max-width: 1200px;
             margin: auto;
-            padding: 45px 25px;
+            padding: 42px 25px;
         }
 
         .cabecalho {
-            margin-bottom: 30px;
+            margin-bottom: 32px;
         }
 
         .cabecalho h1 {
-            font-size: 30px;
+            font-size: 29px;
             font-weight: 700;
             margin-bottom: 8px;
-            color: var(--texto);
         }
 
         .cabecalho p {
             color: var(--secundario);
-            line-height: 1.7;
+            font-size: 14px;
+            line-height: 1.8;
         }
 
         h2 {
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 600;
-            color: var(--texto);
             margin-bottom: 18px;
         }
 
@@ -214,22 +218,21 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             padding: 24px;
             background: var(--branco);
             color: var(--texto);
-            text-decoration: none;
             border: 1px solid var(--borda);
-            border-radius: 16px;
+            border-radius: 17px;
             box-shadow: var(--sombra);
             transition: 0.2s;
         }
 
         .painel-link:hover {
             border-color: var(--azul);
-            transform: translateY(-4px);
-            box-shadow: 0 12px 28px rgba(0, 174, 239, 0.12);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px rgba(0, 174, 239, 0.10);
         }
 
         .painel-link.atual {
             border: 2px solid var(--azul);
-            background: var(--azul-claro);
+            background: #F0FAFF;
         }
 
         .painel-icone {
@@ -241,23 +244,23 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .painel-link strong {
             display: block;
             margin-bottom: 8px;
-            font-size: 16px;
+            font-size: 15px;
         }
 
         .painel-link p {
             color: var(--secundario);
-            font-size: 13px;
-            line-height: 1.6;
+            font-size: 12px;
+            line-height: 1.7;
         }
 
         .marcador {
             display: inline-block;
-            margin-top: 12px;
-            padding: 5px 10px;
+            margin-top: 13px;
+            padding: 5px 11px;
             border-radius: 20px;
             background: #DDF4FD;
             color: var(--azul-escuro);
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 700;
         }
 
@@ -274,19 +277,19 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             padding: 24px;
             background: var(--branco);
             border: 1px solid var(--borda);
-            border-radius: 16px;
+            border-radius: 17px;
             box-shadow: var(--sombra);
         }
 
         .stat span {
             color: var(--secundario);
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 500;
         }
 
         .stat strong {
             display: block;
-            margin-top: 8px;
+            margin-top: 7px;
             color: var(--azul-escuro);
             font-size: 32px;
             font-weight: 700;
@@ -295,11 +298,11 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         /* SEÇÕES */
 
         .secao {
-            padding: 26px;
+            padding: 27px;
             margin-bottom: 25px;
             background: var(--branco);
             border: 1px solid var(--borda);
-            border-radius: 16px;
+            border-radius: 17px;
             box-shadow: var(--sombra);
         }
 
@@ -316,13 +319,14 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
         .botao {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             padding: 12px 19px;
-            border-radius: 9px;
+            border-radius: 10px;
             background: var(--azul);
             color: var(--branco);
-            text-decoration: none;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             transition: 0.2s;
         }
@@ -355,20 +359,22 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             display: block;
             margin-bottom: 6px;
             color: var(--texto);
+            font-size: 14px;
             font-weight: 600;
         }
 
         .item p {
             margin: 4px 0;
             color: var(--secundario);
-            font-size: 14px;
-            line-height: 1.6;
+            font-size: 13px;
+            line-height: 1.7;
         }
 
         .vazio {
-            padding: 18px 0;
+            padding: 15px 0;
             color: var(--secundario);
-            line-height: 1.7;
+            font-size: 13px;
+            line-height: 1.8;
         }
 
         .vazio p {
@@ -383,7 +389,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             background: var(--branco);
             border-top: 1px solid var(--borda);
             color: var(--secundario);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         /* RESPONSIVIDADE */
@@ -410,7 +416,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
 
             .cabecalho h1 {
-                font-size: 25px;
+                font-size: 24px;
             }
 
             .paineis,
@@ -427,8 +433,16 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
 
             .menu a {
-                font-size: 12px;
+                font-size: 11px;
                 padding: 8px;
+            }
+
+            .botoes {
+                flex-direction: column;
+            }
+
+            .botao {
+                width: 100%;
             }
         }
     </style>
@@ -463,7 +477,10 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     <header class="cabecalho">
         <h1>Olá, <?= h($nome) ?>!</h1>
-        <p>Bem-vindo ao seu painel do Park Point. Acesse as opções abaixo para gerenciar seus veículos e estacionamentos.</p>
+        <p>
+            Bem-vindo ao seu painel do Park Point.
+            Acesse as opções abaixo para gerenciar seus veículos e estacionamentos.
+        </p>
     </header>
 
     <h2>Trocar de painel</h2>
@@ -496,6 +513,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
 
     <div class="stats">
+
         <div class="stat">
             <span>Meus veículos</span>
             <strong><?= $totalVeiculos ?></strong>
@@ -505,6 +523,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <span>Estacionamentos ativos</span>
             <strong><?= $totalAtivos ?></strong>
         </div>
+
     </div>
 
     <section class="secao">
@@ -564,7 +583,7 @@ $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <div class="vazio">
                 <p>Você ainda não cadastrou veículos.</p>
-                <a href="cadastro-veiculo.php" class="botao">Cadastrar veículo</a>
+                <a href="cadastrar-veiculo.php" class="botao">Cadastrar veículo</a>
             </div>
 
         <?php else: ?>

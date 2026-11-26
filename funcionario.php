@@ -1,6 +1,6 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -10,7 +10,13 @@ if (!isset($_SESSION["usuario_id"])) {
 
 // Confere o perfil atual no banco.
 try {
-    $stmt = $pdo->prepare("SELECT nome, perfil FROM usuarios WHERE id = ? LIMIT 1");
+    $stmt = $pdo->prepare("
+        SELECT nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
     $stmt->execute([(int) $_SESSION["usuario_id"]]);
     $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -22,6 +28,7 @@ try {
     }
 
     $perfil = (string) $usuario["perfil"];
+
     $_SESSION["perfil"] = $perfil;
     $_SESSION["usuario_nome"] = $usuario["nome"];
 
@@ -31,7 +38,7 @@ try {
     exit("Não foi possível validar seu acesso. Tente novamente.");
 }
 
-// Administradores e funcionários podem acessar este painel.
+// Administradores e funcionários podem acessar.
 if (!in_array($perfil, ["admin", "funcionario"], true)) {
     header("Location: dashboard.php");
     exit;
@@ -51,6 +58,7 @@ function h(mixed $valor): string
 }
 
 $nome = $_SESSION["usuario_nome"] ?? "Funcionário";
+
 $erro = "";
 $totalVagas = 0;
 $vagasLivres = 0;
@@ -59,11 +67,18 @@ $vagas = [];
 $veiculosEstacionados = [];
 
 try {
+    // Estatísticas gerais das vagas.
     $stmt = $pdo->query("
         SELECT
             COUNT(*) AS total,
-            COALESCE(SUM(CASE WHEN status = 'livre' THEN 1 ELSE 0 END), 0) AS livres,
-            COALESCE(SUM(CASE WHEN status = 'ocupada' THEN 1 ELSE 0 END), 0) AS ocupadas
+            COALESCE(
+                SUM(CASE WHEN status = 'livre' THEN 1 ELSE 0 END),
+                0
+            ) AS livres,
+            COALESCE(
+                SUM(CASE WHEN status = 'ocupada' THEN 1 ELSE 0 END),
+                0
+            ) AS ocupadas
         FROM vagas
     ");
 
@@ -73,6 +88,7 @@ try {
     $vagasLivres = (int) ($estatisticas["livres"] ?? 0);
     $vagasOcupadas = (int) ($estatisticas["ocupadas"] ?? 0);
 
+    // Veículos com estacionamento ativo.
     $stmt = $pdo->query("
         SELECT
             e.id,
@@ -82,14 +98,17 @@ try {
             ve.modelo,
             ve.cor
         FROM estacionamentos e
-        INNER JOIN vagas v ON v.id = e.vaga_id
-        INNER JOIN veiculos ve ON ve.id = e.veiculo_id
+        INNER JOIN vagas v
+            ON v.id = e.vaga_id
+        INNER JOIN veiculos ve
+            ON ve.id = e.veiculo_id
         WHERE e.saida IS NULL
         ORDER BY e.entrada DESC
     ");
 
     $veiculosEstacionados = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    // Mapa de vagas.
     $stmt = $pdo->query("
         SELECT id, numero, status
         FROM vagas
@@ -100,19 +119,23 @@ try {
 
 } catch (Throwable $e) {
     error_log("Erro no painel do funcionário: " . $e->getMessage());
+
     $erro = "Não foi possível carregar os dados. Confira a conexão e as tabelas do banco.";
 }
 ?>
 
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Painel do funcionário | Park Point</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
@@ -371,6 +394,12 @@ try {
             color: var(--vermelho);
         }
 
+        .vaga.outra {
+            background: #F1F5F9;
+            border-color: #CBD5E1;
+            color: var(--cinza);
+        }
+
         .tabela-container {
             overflow-x: auto;
         }
@@ -576,18 +605,27 @@ try {
                 <?php foreach ($vagas as $vaga): ?>
 
                     <?php
-                    $ocupada = $vaga["status"] === "ocupada";
+                    $status = (string) $vaga["status"];
+
+                    if ($status === "livre") {
+                        $classe = "livre";
+                        $descricao = "LIVRE";
+                    } elseif ($status === "ocupada") {
+                        $classe = "ocupada";
+                        $descricao = "OCUPADA";
+                    } else {
+                        $classe = "outra";
+                        $descricao = strtoupper($status);
+                    }
                     ?>
 
-                    <div class="vaga <?= $ocupada ? "ocupada" : "livre" ?>">
+                    <div class="vaga <?= h($classe) ?>">
 
                         <strong>
                             Vaga <?= h($vaga["numero"]) ?>
                         </strong>
 
-                        <span>
-                            <?= $ocupada ? "OCUPADA" : "LIVRE" ?>
-                        </span>
+                        <span><?= h($descricao) ?></span>
 
                     </div>
 
@@ -651,7 +689,7 @@ try {
 
                                     <form
                                         method="POST"
-                                        action="registrar-saida.php"
+                                        action="cancelar-reserva.php"
                                         onsubmit="return confirm('Deseja registrar a saída deste veículo?');"
                                     >
 

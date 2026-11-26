@@ -1,6 +1,6 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -331,7 +331,7 @@ function paginaMensagem($titulo, $mensagem, $tipo = "erro") {
     exit;
 }
 
-// Valida o token de segurança enviado pelo formulário.
+// Validação do token CSRF.
 $tokenSessao = $_SESSION["csrf_token"] ?? "";
 $tokenFormulario = $_POST["csrf_token"] ?? "";
 
@@ -347,6 +347,7 @@ if (
     );
 }
 
+// Validação dos identificadores.
 $vaga_id = filter_var(
     $_POST["vaga_id"] ?? null,
     FILTER_VALIDATE_INT,
@@ -372,20 +373,19 @@ if (
 try {
     $pdo->beginTransaction();
 
-    /*
-     * 1. Bloqueia a linha do usuário.
-     * Isso ajuda a impedir que duas solicitações simultâneas
-     * iniciem estacionamentos para o mesmo usuário.
-     */
+    // 1. Bloqueia a linha do usuário e consulta seus dados atualizados.
     $stmt = $pdo->prepare("
-        SELECT id
+        SELECT id, nome, perfil
         FROM usuarios
         WHERE id = ?
         FOR UPDATE
     ");
+
     $stmt->execute([$usuario_id]);
 
-    if (!$stmt->fetch(PDO::FETCH_ASSOC)) {
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$usuarioAtual) {
         $pdo->rollBack();
 
         paginaMensagem(
@@ -394,16 +394,21 @@ try {
         );
     }
 
-    /*
-     * 2. Confirma que o veículo pertence ao usuário conectado.
-     */
+    // Atualiza os dados utilizados na página de resposta.
+    $perfil = $usuarioAtual["perfil"];
+    $nome = $usuarioAtual["nome"];
+
+    // 2. Confirma que o veículo pertence ao usuário e está ativo.
     $stmt = $pdo->prepare("
         SELECT id, placa, modelo, cor
         FROM veiculos
         WHERE id = ?
           AND usuario_id = ?
+          AND ativo = 1
         LIMIT 1
+        FOR UPDATE
     ");
+
     $stmt->execute([$veiculo_id, $usuario_id]);
     $veiculo = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -411,14 +416,13 @@ try {
         $pdo->rollBack();
 
         paginaMensagem(
-            "Veículo não encontrado",
-            "O veículo selecionado não pertence à sua conta."
+            "Veículo indisponível",
+            "O veículo não existe, não pertence à sua conta ou foi arquivado. Cadastre ou selecione um veículo ativo."
         );
     }
 
-    /*
-     * 3. Verifica se algum veículo do usuário já está estacionado.
-     */
+    // 3. Verifica se o usuário já possui estacionamento ativo.
+    // Inclui veículos arquivados para não ignorar estacionamentos antigos ainda abertos.
     $stmt = $pdo->prepare("
         SELECT
             est.id,
@@ -433,7 +437,9 @@ try {
         WHERE ve.usuario_id = ?
           AND est.saida IS NULL
         LIMIT 1
+        FOR UPDATE
     ");
+
     $stmt->execute([$usuario_id]);
     $ativo = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -448,9 +454,7 @@ try {
         );
     }
 
-    /*
-     * 4. Bloqueia a vaga e confirma sua disponibilidade.
-     */
+    // 4. Bloqueia a vaga e verifica sua disponibilidade.
     $stmt = $pdo->prepare("
         SELECT
             v.id,
@@ -465,6 +469,7 @@ try {
         LIMIT 1
         FOR UPDATE
     ");
+
     $stmt->execute([$vaga_id]);
     $vaga = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -495,26 +500,24 @@ try {
         );
     }
 
-    /*
-     * 5. Registra o estacionamento.
-     */
+    // 5. Registra o estacionamento.
     $stmt = $pdo->prepare("
         INSERT INTO estacionamentos
             (veiculo_id, vaga_id, entrada, saida)
         VALUES
             (?, ?, NOW(), NULL)
     ");
+
     $stmt->execute([$veiculo_id, $vaga_id]);
 
-    /*
-     * 6. Marca a vaga como ocupada.
-     */
+    // 6. Atualiza o status da vaga.
     $stmt = $pdo->prepare("
         UPDATE vagas
         SET status = 'ocupada'
         WHERE id = ?
           AND status = 'livre'
     ");
+
     $stmt->execute([$vaga_id]);
 
     if ($stmt->rowCount() !== 1) {
@@ -526,9 +529,7 @@ try {
         );
     }
 
-    /*
-     * 7. Confirma todas as alterações.
-     */
+    // 7. Confirma a transação.
     $pdo->commit();
 
     paginaMensagem(

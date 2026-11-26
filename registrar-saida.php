@@ -1,6 +1,6 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 // Verifica se o usuário está logado.

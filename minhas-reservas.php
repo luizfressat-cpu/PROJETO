@@ -1,22 +1,21 @@
 
+
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
-// Verifica o login
+// Impede o armazenamento de informações privadas no cache.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica o login.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
-$nome = $_SESSION["usuario_nome"] ?? "Usuário";
-
-// Token de segurança para cancelamento
-if (empty($_SESSION["csrf_token"])) {
-    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
-}
 
 $reservas = [];
 $erro = "";
@@ -31,6 +30,37 @@ function h($valor): string
 }
 
 try {
+
+    // Consulta os dados atuais do usuário.
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    // Encerra a sessão se o usuário não existir mais.
+    if (!$usuarioAtual) {
+        header("Location: logout.php");
+        exit;
+    }
+
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
+
+    // Atualiza os dados da sessão.
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
+
+    // Gera token CSRF para finalizar estacionamento.
+    if (empty($_SESSION["csrf_token"])) {
+        $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+    }
+
+    // Busca somente as movimentações dos veículos do usuário.
     $sql = "
         SELECT
             e.id,
@@ -41,8 +71,10 @@ try {
             ve.modelo,
             ve.cor
         FROM estacionamentos e
-        INNER JOIN vagas v ON e.vaga_id = v.id
-        INNER JOIN veiculos ve ON e.veiculo_id = ve.id
+        INNER JOIN vagas v
+            ON e.vaga_id = v.id
+        INNER JOIN veiculos ve
+            ON e.veiculo_id = ve.id
         WHERE ve.usuario_id = ?
         ORDER BY
             CASE WHEN e.saida IS NULL THEN 0 ELSE 1 END,
@@ -51,13 +83,29 @@ try {
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$usuario_id]);
+
     $reservas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (Throwable $e) {
+
     error_log("Erro ao carregar reservas: " . $e->getMessage());
+
     $erro = "Não foi possível carregar suas movimentações. Tente novamente.";
 }
+
+// Define o painel de acordo com o perfil atualizado.
+if ($perfil === "admin") {
+    $painel_url = "admin.php";
+    $painel_nome = "Painel administrativo";
+} elseif ($perfil === "funcionario") {
+    $painel_url = "funcionario.php";
+    $painel_nome = "Painel do funcionário";
+} else {
+    $painel_url = "dashboard.php";
+    $painel_nome = "Painel do cliente";
+}
 ?>
+
 
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -329,9 +377,9 @@ try {
             font-weight: 600;
         }
 
-        /* CANCELAR */
+        /* FINALIZAR ESTACIONAMENTO */
 
-        .cancelar {
+        .finalizar {
             width: 100%;
             padding: 11px 15px;
             margin-top: 10px;
@@ -346,7 +394,7 @@ try {
             transition: 0.2s;
         }
 
-        .cancelar:hover {
+        .finalizar:hover {
             background: var(--vermelho);
             color: var(--branco);
         }
@@ -453,23 +501,29 @@ try {
 <body>
 
 <header>
-    <a href="dashboard.php" class="logo">
+    <a href="<?= h($painel_url) ?>" class="logo">
         <span class="logo-icon">P</span>
         <span>Park <span class="logo-point">Point</span></span>
     </a>
 
     <nav aria-label="Menu principal">
-        <a href="dashboard.php">Painel do cliente</a>
+        <a href="<?= h($painel_url) ?>">
+            <?= h($painel_nome) ?>
+        </a>
+
         <a href="vagas.php">Vagas</a>
-        <a href="meus-veiculos.php">Meus veículos</a>
-        <a href="minhas-reservas.php" class="ativo">Minhas reservas</a>
-        <a href="historico.php">Histórico</a>
 
         <?php if ($perfil === "admin"): ?>
-            <a href="admin.php">Administração</a>
+            <a href="cadastro-estacionamento.php">Estacionamentos</a>
             <a href="funcionario.php">Painel do funcionário</a>
+
         <?php elseif ($perfil === "funcionario"): ?>
-            <a href="funcionario.php">Painel do funcionário</a>
+            <a href="minhas-reservas.php" class="ativo">Movimentações</a>
+
+        <?php else: ?>
+            <a href="meus-veiculos.php">Meus veículos</a>
+            <a href="minhas-reservas.php" class="ativo">Minhas reservas</a>
+            <a href="historico.php">Histórico</a>
         <?php endif; ?>
 
         <a href="logout.php" class="sair">Sair</a>
@@ -479,17 +533,14 @@ try {
 <main>
 
     <div class="voltar-area">
-        <?php if ($perfil === "admin"): ?>
-            <a href="admin.php" class="voltar">← Voltar ao painel administrativo</a>
-        <?php elseif ($perfil === "funcionario"): ?>
-            <a href="funcionario.php" class="voltar">← Voltar ao painel do funcionário</a>
-        <?php else: ?>
-            <a href="dashboard.php" class="voltar">← Voltar ao meu painel</a>
-        <?php endif; ?>
+        <a href="<?= h($painel_url) ?>" class="voltar">
+            ← Voltar ao painel
+        </a>
     </div>
 
     <section class="cabecalho">
         <h1>Minhas reservas</h1>
+
         <p>
             Olá, <?= h($nome) ?>!
             Acompanhe suas entradas, saídas e movimentações no estacionamento.
@@ -512,7 +563,9 @@ try {
                 vinculados aos seus veículos.
             </p>
 
-            <a href="vagas.php" class="botao">Encontrar uma vaga</a>
+            <a href="vagas.php" class="botao">
+                Encontrar uma vaga
+            </a>
         </div>
 
     <?php else: ?>
@@ -561,6 +614,7 @@ try {
 
                     <p class="detalhe">
                         <strong>Entrada:</strong>
+
                         <?php
                         $entradaTimestamp = strtotime($reserva["entrada"]);
 
@@ -595,7 +649,7 @@ try {
                         <form
                             method="POST"
                             action="cancelar-reserva.php"
-                            onsubmit="return confirm('Deseja realmente cancelar esta reserva?');"
+                            onsubmit="return confirm('Deseja realmente finalizar este estacionamento? A vaga será liberada.');"
                         >
 
                             <input
@@ -610,8 +664,8 @@ try {
                                 value="<?= h($_SESSION["csrf_token"]) ?>"
                             >
 
-                            <button type="submit" class="cancelar">
-                                Cancelar reserva
+                            <button type="submit" class="finalizar">
+                                Finalizar estacionamento
                             </button>
 
                         </form>

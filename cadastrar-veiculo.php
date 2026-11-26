@@ -1,6 +1,6 @@
 
 <?php
-session_start();
+require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
 if (!isset($_SESSION["usuario_id"])) {
@@ -9,6 +9,7 @@ if (!isset($_SESSION["usuario_id"])) {
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
+
 $mensagem = "";
 $erro = "";
 
@@ -16,46 +17,99 @@ $placa = "";
 $modelo = "";
 $cor = "";
 
+// Função para proteger a saída de dados HTML.
 function h($valor) {
     return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
 }
 
+// Gera o token CSRF da sessão.
+if (
+    empty($_SESSION["csrf_veiculo"]) ||
+    !is_string($_SESSION["csrf_veiculo"])
+) {
+    $_SESSION["csrf_veiculo"] = bin2hex(random_bytes(32));
+}
+
+$csrfToken = $_SESSION["csrf_veiculo"];
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $placa = strtoupper(trim($_POST["placa"] ?? ""));
-    $modelo = trim($_POST["modelo"] ?? "");
-    $cor = trim($_POST["cor"] ?? "");
+    $tokenFormulario = $_POST["csrf_token"] ?? "";
 
-    if ($placa === "" || $modelo === "" || $cor === "") {
-        $erro = "Preencha todos os campos.";
-    } elseif (strlen($placa) < 7 || strlen($placa) > 8) {
-        $erro = "Informe uma placa válida.";
-    } elseif (strlen($modelo) > 100 || strlen($cor) > 50) {
-        $erro = "Um dos campos ultrapassou o limite permitido.";
+    // Valida o token CSRF.
+    if (
+        !is_string($tokenFormulario) ||
+        !hash_equals($csrfToken, $tokenFormulario)
+    ) {
+        http_response_code(403);
+        $erro = "Solicitação inválida. Atualize a página e tente novamente.";
+
     } else {
-        try {
-            $sql = "
-                INSERT INTO veiculos (placa, modelo, cor, usuario_id)
-                VALUES (?, ?, ?, ?)
-            ";
 
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([
-                $placa,
-                $modelo,
-                $cor,
-                $usuario_id
-            ]);
+        $placaRecebida = $_POST["placa"] ?? "";
+        $modeloRecebido = $_POST["modelo"] ?? "";
+        $corRecebida = $_POST["cor"] ?? "";
 
-            $mensagem = "Veículo cadastrado com sucesso!";
+        // Garante que os campos recebidos sejam textos.
+        if (
+            !is_string($placaRecebida) ||
+            !is_string($modeloRecebido) ||
+            !is_string($corRecebida)
+        ) {
+            $erro = "Dados inválidos. Verifique os campos e tente novamente.";
 
-            $placa = "";
-            $modelo = "";
-            $cor = "";
+        } else {
 
-        } catch (PDOException $e) {
-            error_log("Erro ao cadastrar veículo: " . $e->getMessage());
-            $erro = "Não foi possível cadastrar o veículo. Verifique se a placa já está cadastrada.";
+            $placa = strtoupper(trim($placaRecebida));
+            $modelo = trim($modeloRecebido);
+            $cor = trim($corRecebida);
+
+            if ($placa === "" || $modelo === "" || $cor === "") {
+                $erro = "Preencha todos os campos.";
+
+            } elseif (strlen($placa) < 7 || strlen($placa) > 8) {
+                $erro = "Informe uma placa válida.";
+
+            } elseif (strlen($modelo) > 100 || strlen($cor) > 50) {
+                $erro = "Um dos campos ultrapassou o limite permitido.";
+
+            } else {
+
+                try {
+
+                    $sql = "
+                        INSERT INTO veiculos (placa, modelo, cor, usuario_id)
+                        VALUES (?, ?, ?, ?)
+                    ";
+
+                    $stmt = $pdo->prepare($sql);
+
+                    $stmt->execute([
+                        $placa,
+                        $modelo,
+                        $cor,
+                        $usuario_id
+                    ]);
+
+                    $mensagem = "Veículo cadastrado com sucesso!";
+
+                    $placa = "";
+                    $modelo = "";
+                    $cor = "";
+
+                    // Renova o token após o cadastro.
+                    $_SESSION["csrf_veiculo"] = bin2hex(random_bytes(32));
+                    $csrfToken = $_SESSION["csrf_veiculo"];
+
+                } catch (PDOException $e) {
+
+                    error_log(
+                        "Erro ao cadastrar veículo: " . $e->getMessage()
+                    );
+
+                    $erro = "Não foi possível cadastrar o veículo. Verifique se a placa já está cadastrada.";
+                }
+            }
         }
     }
 }
@@ -444,6 +498,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <?php if (!$mensagem): ?>
 
                 <form method="POST" action="cadastrar-veiculo.php">
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= h($csrfToken) ?>"
+                    >
 
                     <div class="campo">
                         <label for="placa">Placa</label>
