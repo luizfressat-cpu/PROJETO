@@ -1,170 +1,337 @@
 
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
+// Impede o armazenamento de informações privadas no cache.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica a autenticação.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
 
 $id = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 
-if (!$id || $id <= 0) {
+if ($id === false || $id === null || $id <= 0) {
     header("Location: meus-veiculos.php");
     exit;
 }
 
 $erro = "";
 $sucesso = "";
+$veiculo = null;
 
-// Gera token CSRF.
-if (empty($_SESSION["csrf_token"])) {
+$perfil = "cliente";
+$nome = "Usuário";
+
+// Protege a saída de informações.
+function h($valor): string
+{
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
+
+// Gera ou recupera o token CSRF.
+if (
+    !isset($_SESSION["csrf_token"]) ||
+    !is_string($_SESSION["csrf_token"]) ||
+    $_SESSION["csrf_token"] === ""
+) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
 $csrf_token = $_SESSION["csrf_token"];
 
-// Busca somente veículo ativo pertencente ao usuário.
-$stmt = $pdo->prepare("
-    SELECT id, placa, modelo, cor
-    FROM veiculos
-    WHERE id = ?
-      AND usuario_id = ?
-      AND ativo = 1
-");
+try {
 
-$stmt->execute([$id, $usuario_id]);
-$veiculo = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Consulta os dados atuais do usuário.
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
 
-if (!$veiculo) {
-    header("Location: meus-veiculos.php");
-    exit;
-}
+    $stmt->execute([$usuario_id]);
 
-// Atualização.
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    $token_formulario = $_POST["csrf_token"] ?? "";
+    if (!$usuarioAtual) {
+        $_SESSION = [];
 
-    if (
-        !is_string($token_formulario) ||
-        !hash_equals($csrf_token, $token_formulario)
-    ) {
-        $erro = "Solicitação inválida. Atualize a página e tente novamente.";
+        if (ini_get("session.use_cookies")) {
+            $params = session_get_cookie_params();
 
-    } else {
+            setcookie(
+                session_name(),
+                "",
+                [
+                    "expires" => time() - 42000,
+                    "path" => $params["path"],
+                    "domain" => $params["domain"],
+                    "secure" => $params["secure"],
+                    "httponly" => $params["httponly"],
+                    "samesite" => $params["samesite"] ?? "Lax"
+                ]
+            );
+        }
 
-        $placa = strtoupper(trim($_POST["placa"] ?? ""));
-        $modelo = trim($_POST["modelo"] ?? "");
-        $cor = trim($_POST["cor"] ?? "");
+        session_destroy();
 
-        // Mantém os dados digitados no formulário.
-        $veiculo["placa"] = $placa;
-        $veiculo["modelo"] = $modelo;
-        $veiculo["cor"] = $cor;
+        header("Location: entrar.php");
+        exit;
+    }
 
-        if ($placa === "" || $modelo === "" || $cor === "") {
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
 
-            $erro = "Preencha todos os campos.";
+    // Atualiza os dados da sessão.
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
 
-        } elseif (
-            strlen($placa) > 10 ||
-            strlen($modelo) > 100 ||
-            strlen($cor) > 50
+    // Busca somente veículo ativo pertencente ao usuário.
+    $stmt = $pdo->prepare("
+        SELECT id, placa, modelo, cor
+        FROM veiculos
+        WHERE id = ?
+          AND usuario_id = ?
+          AND ativo = 1
+        LIMIT 1
+    ");
+
+    $stmt->execute([$id, $usuario_id]);
+
+    $veiculo = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$veiculo) {
+        header("Location: meus-veiculos.php");
+        exit;
+    }
+
+    // Processa a atualização.
+    if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+        $token_formulario = $_POST["csrf_token"] ?? "";
+
+        if (
+            !is_string($token_formulario) ||
+            !hash_equals($csrf_token, $token_formulario)
         ) {
-
-            $erro = "Um ou mais campos ultrapassaram o limite permitido.";
-
-        } elseif (!preg_match('/^[A-Z0-9-]+$/', $placa)) {
-
-            $erro = "A placa contém caracteres inválidos.";
+            $erro = "Solicitação inválida. Atualize a página e tente novamente.";
 
         } else {
 
-            try {
+            // Verifica se os campos recebidos são textos.
+            $placaRecebida = $_POST["placa"] ?? null;
+            $modeloRecebido = $_POST["modelo"] ?? null;
+            $corRecebida = $_POST["cor"] ?? null;
 
-                // Verifica se a placa já está cadastrada em outro veículo.
-                $stmt = $pdo->prepare("
-                    SELECT id
-                    FROM veiculos
-                    WHERE placa = ?
-                      AND id <> ?
-                    LIMIT 1
-                ");
+            if (
+                !is_string($placaRecebida) ||
+                !is_string($modeloRecebido) ||
+                !is_string($corRecebida)
+            ) {
+                $erro = "Dados inválidos. Verifique os campos.";
 
-                $stmt->execute([$placa, $id]);
+            } else {
 
-                if ($stmt->fetch()) {
+                $placa = strtoupper(trim($placaRecebida));
+                $modelo = trim($modeloRecebido);
+                $cor = trim($corRecebida);
 
-                    $erro = "Essa placa já está cadastrada.";
+                // Mantém os dados digitados no formulário.
+                $veiculo["placa"] = $placa;
+                $veiculo["modelo"] = $modelo;
+                $veiculo["cor"] = $cor;
+
+                if (
+                    $placa === "" ||
+                    $modelo === "" ||
+                    $cor === ""
+                ) {
+                    $erro = "Preencha todos os campos.";
+
+                } elseif (
+                    strlen($placa) > 10 ||
+                    strlen($modelo) > 100 ||
+                    strlen($cor) > 50
+                ) {
+                    $erro = "Um ou mais campos ultrapassaram o limite permitido.";
+
+                } elseif (!preg_match('/^[A-Z0-9-]+$/', $placa)) {
+                    $erro = "A placa contém caracteres inválidos.";
+
+                } elseif (
+                    strlen($placa) < 7 ||
+                    strlen($placa) > 8
+                ) {
+                    $erro = "Informe uma placa válida.";
 
                 } else {
 
-                    // Atualiza somente veículo ativo do usuário.
-                    $stmt = $pdo->prepare("
-                        UPDATE veiculos
-                        SET placa = ?,
-                            modelo = ?,
-                            cor = ?
-                        WHERE id = ?
-                          AND usuario_id = ?
-                          AND ativo = 1
-                    ");
+                    try {
 
-                    $stmt->execute([
-                        $placa,
-                        $modelo,
-                        $cor,
-                        $id,
-                        $usuario_id
-                    ]);
+                        $pdo->beginTransaction();
 
-                    // Confirma que o veículo ainda existe e está ativo.
-                    $stmt = $pdo->prepare("
-                        SELECT id
-                        FROM veiculos
-                        WHERE id = ?
-                          AND usuario_id = ?
-                          AND ativo = 1
-                    ");
+                        // Bloqueia o registro e confirma novamente
+                        // a propriedade do veículo.
+                        $stmt = $pdo->prepare("
+                            SELECT id, placa, modelo, cor
+                            FROM veiculos
+                            WHERE id = ?
+                              AND usuario_id = ?
+                              AND ativo = 1
+                            LIMIT 1
+                            FOR UPDATE
+                        ");
 
-                    $stmt->execute([$id, $usuario_id]);
+                        $stmt->execute([$id, $usuario_id]);
 
-                    if (!$stmt->fetch()) {
+                        $veiculoAtualizado = $stmt->fetch(PDO::FETCH_ASSOC);
 
-                        header("Location: meus-veiculos.php");
-                        exit;
+                        if (!$veiculoAtualizado) {
 
+                            $pdo->rollBack();
+
+                            header("Location: meus-veiculos.php");
+                            exit;
+
+                        } else {
+
+                            // Verifica se a placa pertence a outro veículo.
+                            $stmt = $pdo->prepare("
+                                SELECT id
+                                FROM veiculos
+                                WHERE placa = ?
+                                  AND id <> ?
+                                LIMIT 1
+                            ");
+
+                            $stmt->execute([$placa, $id]);
+
+                            $placaExiste = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                            if ($placaExiste) {
+
+                                $pdo->rollBack();
+
+                                $erro = "Essa placa já está cadastrada.";
+
+                            } else {
+
+                                // Atualiza somente o veículo do usuário.
+                                $stmt = $pdo->prepare("
+                                    UPDATE veiculos
+                                    SET placa = ?,
+                                        modelo = ?,
+                                        cor = ?
+                                    WHERE id = ?
+                                      AND usuario_id = ?
+                                      AND ativo = 1
+                                ");
+
+                                $stmt->execute([
+                                    $placa,
+                                    $modelo,
+                                    $cor,
+                                    $id,
+                                    $usuario_id
+                                ]);
+
+                                // Confirma a atualização antes de concluir.
+                                $stmt = $pdo->prepare("
+                                    SELECT id, placa, modelo, cor
+                                    FROM veiculos
+                                    WHERE id = ?
+                                      AND usuario_id = ?
+                                      AND ativo = 1
+                                    LIMIT 1
+                                ");
+
+                                $stmt->execute([$id, $usuario_id]);
+
+                                $veiculoAtualizado = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                                if (!$veiculoAtualizado) {
+
+                                    throw new RuntimeException(
+                                        "Não foi possível confirmar a atualização."
+                                    );
+
+                                }
+
+                                $pdo->commit();
+
+                                $veiculo = $veiculoAtualizado;
+
+                                $sucesso = "Veículo atualizado com sucesso!";
+                            }
+                        }
+
+                    } catch (PDOException $e) {
+
+                        if ($pdo->inTransaction()) {
+                            $pdo->rollBack();
+                        }
+
+                        error_log(
+                            "Erro no banco ao atualizar veículo: "
+                            . $e->getMessage()
+                        );
+
+                        $erro = "Ocorreu um erro ao atualizar o veículo. Tente novamente.";
+
+                    } catch (Throwable $e) {
+
+                        if ($pdo->inTransaction()) {
+                            $pdo->rollBack();
+                        }
+
+                        error_log(
+                            "Erro ao atualizar veículo: "
+                            . $e->getMessage()
+                        );
+
+                        $erro = "Não foi possível concluir a atualização. Tente novamente.";
                     }
-
-                    $sucesso = "Veículo atualizado com sucesso!";
                 }
-
-            } catch (PDOException $e) {
-
-                error_log("Erro ao atualizar veículo: " . $e->getMessage());
-
-                $erro = "Ocorreu um erro ao atualizar o veículo. Tente novamente.";
             }
         }
     }
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Erro ao carregar edição de veículo: "
+        . $e->getMessage()
+    );
+
+    http_response_code(500);
+
+    exit(
+        "Não foi possível carregar os dados do veículo. "
+        . "Tente novamente mais tarde."
+    );
 }
 
-function h($valor) {
-    return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
-}
-
-// Define o painel conforme o perfil.
+// Define o painel conforme o perfil atualizado.
 if ($perfil === "admin") {
     $painel_url = "admin.php";
     $painel_nome = "Painel administrativo";
+
 } elseif ($perfil === "funcionario") {
     $painel_url = "funcionario.php";
     $painel_nome = "Painel do funcionário";
+
 } else {
     $painel_url = "dashboard.php";
     $painel_nome = "Painel do cliente";
@@ -182,7 +349,11 @@ if ($perfil === "admin") {
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
 
     <style>
         * {
@@ -470,17 +641,26 @@ if ($perfil === "admin") {
     </a>
 
     <div class="menu">
-        <a href="<?= h($painel_url) ?>"><?= h($painel_nome) ?></a>
+        <a href="<?= h($painel_url) ?>">
+            <?= h($painel_nome) ?>
+        </a>
+
         <a href="vagas.php">Vagas</a>
 
         <?php if ($perfil === "admin"): ?>
+
             <a href="cadastro-estacionamento.php">Estacionamentos</a>
+
         <?php elseif ($perfil === "funcionario"): ?>
+
             <a href="minhas-reservas.php">Reservas</a>
+
         <?php else: ?>
+
             <a href="meus-veiculos.php" class="ativo">Meus veículos</a>
             <a href="minhas-reservas.php">Reservas</a>
             <a href="historico.php">Histórico</a>
+
         <?php endif; ?>
 
         <a href="logout.php">Sair</a>
@@ -496,6 +676,7 @@ if ($perfil === "admin") {
     <section class="card">
 
         <div class="card-header">
+
             <div class="icone">🚗</div>
 
             <h1>Editar veículo</h1>
@@ -503,6 +684,7 @@ if ($perfil === "admin") {
             <p>
                 Atualize as informações do seu veículo cadastrado no Park Point.
             </p>
+
         </div>
 
         <form method="POST" class="form">
@@ -514,18 +696,23 @@ if ($perfil === "admin") {
             >
 
             <?php if ($erro !== ""): ?>
+
                 <div class="mensagem erro">
                     <?= h($erro) ?>
                 </div>
+
             <?php endif; ?>
 
             <?php if ($sucesso !== ""): ?>
+
                 <div class="mensagem sucesso">
                     <?= h($sucesso) ?>
                 </div>
+
             <?php endif; ?>
 
             <div class="campo">
+
                 <label for="placa">Placa</label>
 
                 <input
@@ -537,9 +724,11 @@ if ($perfil === "admin") {
                     placeholder="Ex.: ABC1D23"
                     required
                 >
+
             </div>
 
             <div class="campo">
+
                 <label for="modelo">Modelo</label>
 
                 <input
@@ -551,9 +740,11 @@ if ($perfil === "admin") {
                     placeholder="Ex.: Chevrolet Onix"
                     required
                 >
+
             </div>
 
             <div class="campo">
+
                 <label for="cor">Cor</label>
 
                 <input
@@ -565,9 +756,11 @@ if ($perfil === "admin") {
                     placeholder="Ex.: Preto"
                     required
                 >
+
             </div>
 
             <div class="botoes">
+
                 <a href="meus-veiculos.php" class="botao cancelar">
                     Cancelar
                 </a>
@@ -575,6 +768,7 @@ if ($perfil === "admin") {
                 <button type="submit" class="botao salvar">
                     Salvar alterações
                 </button>
+
             </div>
 
             <div class="info">

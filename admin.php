@@ -1,7 +1,13 @@
 
+
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
+
+// Impede que informações administrativas fiquem armazenadas em cache.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
 
 // Verifica se o usuário está autenticado.
 if (!isset($_SESSION["usuario_id"])) {
@@ -9,33 +15,51 @@ if (!isset($_SESSION["usuario_id"])) {
     exit;
 }
 
-$usuario_id = (int) $_SESSION["usuario_id"];
+// Valida o ID da sessão.
+$usuario_id = filter_var(
+    $_SESSION["usuario_id"],
+    FILTER_VALIDATE_INT,
+    ["options" => ["min_range" => 1]]
+);
 
-// Confere o perfil atualizado no banco.
+if ($usuario_id === false || $usuario_id === null) {
+    session_unset();
+    session_destroy();
+
+    header("Location: entrar.php");
+    exit;
+}
+
+// Confere o perfil e o nome atualizados diretamente no banco.
 try {
     $stmt = $pdo->prepare("
-        SELECT perfil
+        SELECT nome, perfil
         FROM usuarios
         WHERE id = ?
         LIMIT 1
     ");
 
     $stmt->execute([$usuario_id]);
-    $perfilAtual = $stmt->fetchColumn();
+    $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($perfilAtual === false) {
-        $_SESSION = [];
+    if (!$usuario) {
+        session_unset();
         session_destroy();
 
         header("Location: entrar.php");
         exit;
     }
 
-    $perfil = (string) $perfilAtual;
+    $perfil = (string) $usuario["perfil"];
+
+    // Atualiza os dados da sessão.
     $_SESSION["perfil"] = $perfil;
+    $_SESSION["usuario_nome"] = $usuario["nome"];
 
 } catch (Throwable $e) {
-    error_log("Erro ao validar administrador: " . $e->getMessage());
+    error_log(
+        "Erro ao validar administrador: " . $e->getMessage()
+    );
 
     http_response_code(500);
     exit("Não foi possível validar seu acesso. Tente novamente.");
@@ -47,9 +71,12 @@ if ($perfil !== "admin") {
     exit;
 }
 
+// Marca a navegação administrativa.
 $_SESSION["navegacao_admin"] = true;
 
-function h($valor): string {
+// Função para proteger a saída de dados HTML.
+function h($valor): string
+{
     return htmlspecialchars(
         (string) ($valor ?? ""),
         ENT_QUOTES,
@@ -69,42 +96,46 @@ $estabelecimentos = [];
 
 try {
 
-    // Estatísticas gerais.
+    // Total de usuários cadastrados.
     $totalUsuarios = (int) $pdo->query("
         SELECT COUNT(*)
         FROM usuarios
     ")->fetchColumn();
 
-    // Considera somente veículos ativos.
+    // Total de veículos ativos.
     $totalVeiculos = (int) $pdo->query("
         SELECT COUNT(*)
         FROM veiculos
         WHERE ativo = 1
     ")->fetchColumn();
 
+    // Total de estabelecimentos.
     $totalEstabelecimentos = (int) $pdo->query("
         SELECT COUNT(*)
         FROM estabelecimentos
     ")->fetchColumn();
 
+    // Total de vagas.
     $totalVagas = (int) $pdo->query("
         SELECT COUNT(*)
         FROM vagas
     ")->fetchColumn();
 
+    // Total de vagas livres.
     $vagasLivres = (int) $pdo->query("
         SELECT COUNT(*)
         FROM vagas
         WHERE status = 'livre'
     ")->fetchColumn();
 
+    // Total de vagas ocupadas.
     $vagasOcupadas = (int) $pdo->query("
         SELECT COUNT(*)
         FROM vagas
         WHERE status = 'ocupada'
     ")->fetchColumn();
 
-    // Lista estabelecimentos e seus indicadores.
+    // Lista os estabelecimentos e seus indicadores.
     $stmt = $pdo->query("
         SELECT
             e.id,
@@ -156,13 +187,17 @@ try {
 
 } catch (Throwable $e) {
 
-    error_log("Erro ao carregar painel administrativo: " . $e->getMessage());
+    error_log(
+        "Erro ao carregar painel administrativo: " . $e->getMessage()
+    );
 
     http_response_code(500);
-    exit("Não foi possível carregar os dados administrativos. Tente novamente.");
+    exit(
+        "Não foi possível carregar os dados administrativos. Tente novamente."
+    );
 }
-
 ?>
+
 
 <!DOCTYPE html>
 <html lang="pt-BR">

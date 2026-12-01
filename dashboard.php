@@ -1,72 +1,141 @@
 
+
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
+// Evita cache de informações privadas.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica se o usuário está autenticado.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$nome = $_SESSION["usuario_nome"] ?? "Usuário";
-$perfil = $_SESSION["perfil"] ?? "cliente";
 
-function h($valor) {
-    return htmlspecialchars((string) ($valor ?? ""), ENT_QUOTES, "UTF-8");
+$nome = "Usuário";
+$perfil = "cliente";
+
+$totalVeiculos = 0;
+$totalAtivos = 0;
+$estacionamentosAtivos = [];
+$veiculos = [];
+
+function h($valor): string
+{
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
-/* Total de veículos do usuário */
-$stmt = $pdo->prepare("
-    SELECT COUNT(*)
-    FROM veiculos
-    WHERE usuario_id = ?
-");
-$stmt->execute([$usuario_id]);
-$totalVeiculos = (int) $stmt->fetchColumn();
+try {
 
-/* Estacionamentos ativos */
-$stmt = $pdo->prepare("
-    SELECT COUNT(*)
-    FROM estacionamentos e
-    INNER JOIN veiculos v ON v.id = e.veiculo_id
-    WHERE v.usuario_id = ?
-      AND e.saida IS NULL
-");
-$stmt->execute([$usuario_id]);
-$totalAtivos = (int) $stmt->fetchColumn();
+    // Busca os dados atuais do usuário no banco.
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
 
-/* Estacionamentos ativos mais recentes */
-$stmt = $pdo->prepare("
-    SELECT
-        e.id,
-        e.entrada,
-        v.placa,
-        v.modelo,
-        v.cor,
-        vg.numero AS vaga_numero
-    FROM estacionamentos e
-    INNER JOIN veiculos v ON v.id = e.veiculo_id
-    INNER JOIN vagas vg ON vg.id = e.vaga_id
-    WHERE v.usuario_id = ?
-      AND e.saida IS NULL
-    ORDER BY e.entrada DESC
-    LIMIT 5
-");
-$stmt->execute([$usuario_id]);
-$estacionamentosAtivos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->execute([$usuario_id]);
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
 
-/* Veículos do usuário */
-$stmt = $pdo->prepare("
-    SELECT id, placa, modelo, cor
-    FROM veiculos
-    WHERE usuario_id = ?
-    ORDER BY id DESC
-    LIMIT 5
-");
-$stmt->execute([$usuario_id]);
-$veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Se a conta não existir mais, encerra a sessão.
+    if (!$usuarioAtual) {
+        $_SESSION = [];
+        session_destroy();
+
+        header("Location: entrar.php");
+        exit;
+    }
+
+    // Usa o perfil e o nome atualizados do banco.
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
+
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
+
+    // Total de veículos cadastrados pelo usuário.
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM veiculos
+        WHERE usuario_id = ?
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $totalVeiculos = (int) $stmt->fetchColumn();
+
+    // Estacionamentos ativos do usuário.
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM estacionamentos e
+        INNER JOIN veiculos v
+            ON v.id = e.veiculo_id
+        WHERE v.usuario_id = ?
+          AND e.saida IS NULL
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $totalAtivos = (int) $stmt->fetchColumn();
+
+    // Estacionamentos ativos mais recentes.
+    $stmt = $pdo->prepare("
+        SELECT
+            e.id,
+            e.entrada,
+            v.placa,
+            v.modelo,
+            v.cor,
+            vg.numero AS vaga_numero
+        FROM estacionamentos e
+        INNER JOIN veiculos v
+            ON v.id = e.veiculo_id
+        INNER JOIN vagas vg
+            ON vg.id = e.vaga_id
+        WHERE v.usuario_id = ?
+          AND e.saida IS NULL
+        ORDER BY e.entrada DESC
+        LIMIT 5
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $estacionamentosAtivos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Veículos cadastrados pelo usuário.
+    $stmt = $pdo->prepare("
+        SELECT id, placa, modelo, cor
+        FROM veiculos
+        WHERE usuario_id = ?
+        ORDER BY id DESC
+        LIMIT 5
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Erro ao carregar dashboard: " . $e->getMessage()
+    );
+
+    http_response_code(500);
+
+    exit(
+        "Não foi possível carregar seu painel. "
+        . "Tente novamente mais tarde."
+    );
+}
 ?>
+
 
 <!DOCTYPE html>
 <html lang="pt-BR">

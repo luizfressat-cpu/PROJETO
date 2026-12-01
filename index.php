@@ -8,15 +8,11 @@ if (empty($_SESSION["contato_token"])) {
 ?>
 <!DOCTYPE html>
 <html lang="pt-br">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Park Point | Estacionamento inteligente</title>
-
     <link rel="stylesheet" href="style.css">
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -39,12 +35,26 @@ if (empty($_SESSION["contato_token"])) {
             color: var(--texto);
         }
 
-        a {
+        a { text-decoration: none; }
+
+        /* LOGO PADRONIZADA */
+        .navbar .navbar-content > .logo {
+            display: inline-flex;
+            align-items: center;
+            font-family: "Poppins", sans-serif;
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: 0;
+            color: #172033;
             text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .navbar .navbar-content > .logo .logo-inicial {
+            color: #00AEEF;
         }
 
         /* HERO */
-
         .hero {
             max-width: 1200px;
             margin: auto;
@@ -74,9 +84,7 @@ if (empty($_SESSION["contato_token"])) {
             letter-spacing: -1.5px;
         }
 
-        .hero h1 span {
-            color: var(--azul);
-        }
+        .hero h1 span { color: var(--azul); }
 
         .hero p {
             color: var(--cinza);
@@ -126,7 +134,6 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         /* ILUSTRAÇÃO */
-
         .hero-visual {
             display: flex;
             justify-content: center;
@@ -150,9 +157,7 @@ if (empty($_SESSION["contato_token"])) {
             margin-bottom: 28px;
         }
 
-        .parking-top strong {
-            font-size: 16px;
-        }
+        .parking-top strong { font-size: 16px; }
 
         .available {
             background: #DCFCE7;
@@ -189,9 +194,7 @@ if (empty($_SESSION["contato_token"])) {
             background: #F0FAFF;
         }
 
-        .space .car {
-            font-size: 35px;
-        }
+        .space .car { font-size: 35px; }
 
         .parking-footer {
             margin-top: 22px;
@@ -204,7 +207,6 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         /* SEÇÕES */
-
         .home-section {
             max-width: 1200px;
             margin: auto;
@@ -274,7 +276,6 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         /* CONTATO */
-
         .contact-form-box {
             max-width: 720px;
             margin: auto;
@@ -342,7 +343,6 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         /* RODAPÉ */
-
         footer {
             background: white;
             border-top: 1px solid var(--borda);
@@ -356,7 +356,6 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         /* CENTRAL DE AJUDA */
-
         .ajuda-botao {
             position: fixed;
             right: 25px;
@@ -396,9 +395,7 @@ if (empty($_SESSION["contato_token"])) {
             overflow: hidden;
         }
 
-        .ajuda-painel.aberto {
-            display: flex;
-        }
+        .ajuda-painel.aberto { display: flex; }
 
         .ajuda-cabecalho {
             background: var(--azul);
@@ -474,9 +471,7 @@ if (empty($_SESSION["contato_token"])) {
             line-height: 1.7;
         }
 
-        .resposta.visivel {
-            display: block;
-        }
+        .resposta.visivel { display: block; }
 
         .ajuda-contato {
             margin-top: 10px;
@@ -495,7 +490,6 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         /* RESPONSIVO */
-
         @media (max-width: 900px) {
             .hero {
                 grid-template-columns: 1fr;
@@ -504,9 +498,7 @@ if (empty($_SESSION["contato_token"])) {
                 padding-bottom: 60px;
             }
 
-            .hero-visual {
-                width: 100%;
-            }
+            .hero-visual { width: 100%; }
 
             .home-cards {
                 grid-template-columns: repeat(2, 1fr);
@@ -514,54 +506,26 @@ if (empty($_SESSION["contato_token"])) {
         }
 
         @media (max-width: 600px) {
-            .hero {
-                padding: 45px 20px;
-            }
+            .hero { padding: 45px 20px; }
+            .hero h1 { font-size: 36px; }
+            .hero p { font-size: 14px; }
 
-            .hero h1 {
-                font-size: 36px;
-            }
+            .hero-buttons { flex-direction: column; }
+            .hero-buttons a { width: 100%; }
 
-            .hero p {
-                font-size: 14px;
-            }
-
-            .hero-buttons {
-                flex-direction: column;
-            }
-
-            .hero-buttons a {
-                width: 100%;
-            }
-
-            .parking-card {
-                padding: 20px;
-            }
+            .parking-card { padding: 20px; }
 
             .parking-top {
                 align-items: flex-start;
                 flex-direction: column;
             }
 
-            .space {
-                height: 95px;
-            }
+            .space { height: 95px; }
 
-            .home-section {
-                padding: 55px 20px;
-            }
-
-            .home-section-title h2 {
-                font-size: 25px;
-            }
-
-            .home-cards {
-                grid-template-columns: 1fr;
-            }
-
-            .contact-form-box {
-                padding: 25px 20px;
-            }
+            .home-section { padding: 55px 20px; }
+            .home-section-title h2 { font-size: 25px; }
+            .home-cards { grid-template-columns: 1fr; }
+            .contact-form-box { padding: 25px 20px; }
 
             .ajuda-botao {
                 right: 16px;
@@ -580,14 +544,11 @@ if (empty($_SESSION["contato_token"])) {
 </head>
 
 <body>
-
     <!-- NAVBAR -->
     <header class="navbar">
         <div class="navbar-content">
-
             <a href="index.php" class="logo">
-                <div class="logo-icon" title="logo parkpoint">P</div>
-                Park <span>Point</span>
+                <span class="logo-inicial">P</span>ARK POINT
             </a>
 
             <nav class="nav-menu">
@@ -595,138 +556,79 @@ if (empty($_SESSION["contato_token"])) {
                 <a href="#sobre">Sobre</a>
                 <a href="#como-funciona">Como funciona</a>
                 <a href="#contato">Contato</a>
-
-                <a href="entrar.php" class="btn-login">
-                    Entrar
-                </a>
+                <a href="entrar.php" class="btn-login">Entrar</a>
             </nav>
-
         </div>
     </header>
 
     <!-- HERO -->
     <section class="hero">
-
         <div>
-            <span class="hero-tag">
-                🚗 Estacionamento inteligente
-            </span>
-
-            <h1>
-                Encontre sua vaga.
-                <span>Em tempo real.</span>
-            </h1>
-
-            <p>
-                O Park Point facilita sua busca por estacionamento,
-                permitindo visualizar vagas disponíveis e realizar
-                reservas de forma rápida e prática.
-            </p>
-
+            <span class="hero-tag">🚗 Estacionamento inteligente</span>
+            <h1>Encontre sua vaga. <span>Em tempo real.</span></h1>
+            <p>O Park Point facilita sua busca por estacionamento, permitindo visualizar vagas disponíveis e realizar reservas de forma rápida e prática.</p>
             <div class="hero-buttons">
-                <a href="entrar.php" class="btn-primary">
-                    Encontrar minha vaga
-                </a>
-
-                <a href="cadastro.php" class="btn-secondary">
-                    Criar minha conta
-                </a>
+                <a href="entrar.php" class="btn-primary">Encontrar minha vaga</a>
+                <a href="cadastro.php" class="btn-secondary">Criar minha conta</a>
             </div>
         </div>
 
         <div class="hero-visual">
             <div class="parking-card">
-
                 <div class="parking-top">
                     <strong>Estacionamento</strong>
-
-                    <span class="available">
-                        ● VAGAS DISPONÍVEIS
-                    </span>
+                    <span class="available">● VAGAS DISPONÍVEIS</span>
                 </div>
-
                 <div class="parking-spaces">
-                    <div class="space">
-                        <span>A1</span>
-                    </div>
-
-                    <div class="space occupied">
-                        <span class="car">🚗</span>
-                    </div>
-
-                    <div class="space">
-                        <span>B1</span>
-                    </div>
-
-                    <div class="space occupied">
-                        <span class="car">🚙</span>
-                    </div>
+                    <div class="space"><span>A1</span></div>
+                    <div class="space occupied"><span class="car">🚗</span></div>
+                    <div class="space"><span>B1</span></div>
+                    <div class="space occupied"><span class="car">🚙</span></div>
                 </div>
-
                 <div class="parking-footer">
                     <span>Park Point</span>
                     <span>Visualização ilustrativa</span>
                 </div>
-
             </div>
         </div>
-
     </section>
 
     <!-- SOBRE -->
     <section class="home-section" id="sobre">
-
         <div class="home-section-title">
             <h2>Sobre o Park Point</h2>
-
-            <p>
-                Uma maneira simples de encontrar e reservar sua vaga.
-            </p>
+            <p>Uma maneira simples de encontrar e reservar sua vaga.</p>
         </div>
 
         <div class="home-cards">
-
             <div class="home-card">
                 <div class="home-card-icon">🅿️</div>
                 <h3>Vagas em tempo real</h3>
-                <p>
-                    Consulte quais vagas estão livres ou ocupadas
-                    antes de chegar ao estacionamento.
-                </p>
+                <p>Consulte quais vagas estão livres ou ocupadas antes de chegar ao estacionamento.</p>
             </div>
 
             <div class="home-card">
                 <div class="home-card-icon">📅</div>
                 <h3>Reserva fácil</h3>
-                <p>
-                    Escolha uma vaga e reserve utilizando um dos
-                    veículos cadastrados na sua conta.
-                </p>
+                <p>Escolha uma vaga e reserve utilizando um dos veículos cadastrados na sua conta.</p>
             </div>
 
             <div class="home-card">
                 <div class="home-card-icon">🔒</div>
                 <h3>Tudo organizado</h3>
-                <p>
-                    Tenha acesso às suas reservas e ao histórico
-                    sempre que precisar.
-                </p>
+                <p>Tenha acesso às suas reservas e ao histórico sempre que precisar.</p>
             </div>
-
         </div>
-
     </section>
 
     <!-- COMO FUNCIONA -->
     <section class="home-section" id="como-funciona">
-
         <div class="home-section-title">
             <h2>Como funciona?</h2>
             <p>Reserve sua vaga em poucos passos.</p>
         </div>
 
         <div class="home-cards">
-
             <div class="home-card">
                 <div class="home-card-icon">1️⃣</div>
                 <h3>Crie sua conta</h3>
@@ -744,210 +646,121 @@ if (empty($_SESSION["contato_token"])) {
                 <h3>Reserve sua vaga</h3>
                 <p>Escolha uma vaga livre e confirme sua reserva.</p>
             </div>
-
         </div>
-
     </section>
 
     <!-- CONTATO -->
     <section class="home-section" id="contato">
-
         <div class="home-section-title">
             <h2>Entre em contato conosco</h2>
-
-            <p>
-                Tem alguma dúvida ou precisa de ajuda?
-                Fale com a equipe do Park Point.
-            </p>
+            <p>Tem alguma dúvida ou precisa de ajuda? Fale com a equipe do Park Point.</p>
         </div>
 
         <div class="contact-form-box">
-
             <form action="enviar-contato.php" method="POST">
-
-                <input
-                    type="hidden"
-                    name="contato_token"
-                    value="<?= htmlspecialchars($_SESSION['contato_token'], ENT_QUOTES, 'UTF-8') ?>"
-                >
+                <input type="hidden" name="contato_token" value="<?= htmlspecialchars($_SESSION['contato_token'], ENT_QUOTES, 'UTF-8') ?>">
 
                 <label for="nome">Nome</label>
-                <input
-                    type="text"
-                    id="nome"
-                    name="nome"
-                    placeholder="Digite seu nome"
-                    required
-                >
+                <input type="text" id="nome" name="nome" placeholder="Digite seu nome" required>
 
                 <label for="email">E-mail</label>
-                <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    placeholder="Digite seu e-mail"
-                    required
-                >
+                <input type="email" id="email" name="email" placeholder="Digite seu e-mail" required>
 
                 <label for="assunto">Assunto</label>
-                <input
-                    type="text"
-                    id="assunto"
-                    name="assunto"
-                    placeholder="Qual é o assunto?"
-                    required
-                >
+                <input type="text" id="assunto" name="assunto" placeholder="Qual é o assunto?" required>
 
                 <label for="mensagem">Mensagem</label>
-                <textarea
-                    id="mensagem"
-                    name="mensagem"
-                    placeholder="Digite sua mensagem..."
-                    required
-                ></textarea>
+                <textarea id="mensagem" name="mensagem" placeholder="Digite sua mensagem..." required></textarea>
 
-                <button type="submit">
-                    Enviar mensagem
-                </button>
-
+                <button type="submit">Enviar mensagem</button>
             </form>
-
         </div>
-
     </section>
 
     <!-- CENTRAL DE AJUDA -->
     <div class="ajuda-painel" id="ajudaPainel">
-
         <div class="ajuda-cabecalho">
             <div>
                 <h3>Central de ajuda</h3>
                 <p>Estamos aqui para ajudar!</p>
             </div>
-
-            <button
-                type="button"
-                class="ajuda-fechar"
-                id="fecharAjuda"
-                aria-label="Fechar ajuda"
-            >
-                ×
-            </button>
+            <button type="button" class="ajuda-fechar" id="fecharAjuda" aria-label="Fechar ajuda">×</button>
         </div>
 
         <div class="ajuda-conteudo">
-
-            <p class="ajuda-introducao">
-                Selecione uma dúvida para visualizar a resposta:
-            </p>
+            <p class="ajuda-introducao">Selecione uma dúvida para visualizar a resposta:</p>
 
             <button type="button" class="pergunta">
                 Como faço para criar uma conta?
                 <span>＋</span>
             </button>
-
             <div class="resposta">
-                Clique em "Criar minha conta" na página inicial.
-                Preencha seus dados, informe seu e-mail e crie uma senha.
-                Depois, finalize o cadastro.
+                Clique em "Criar minha conta" na página inicial. Preencha seus dados, informe seu e-mail e crie uma senha. Depois, finalize o cadastro.
             </div>
 
             <button type="button" class="pergunta">
                 Como cadastro meu veículo?
                 <span>＋</span>
             </button>
-
             <div class="resposta">
-                Entre na sua conta e acesse a área de veículos.
-                Escolha a opção de cadastrar veículo e informe
-                a placa, o modelo e a cor.
+                Entre na sua conta e acesse a área de veículos. Escolha a opção de cadastrar veículo e informe a placa, o modelo e a cor.
             </div>
 
             <button type="button" class="pergunta">
                 Como faço uma reserva?
                 <span>＋</span>
             </button>
-
             <div class="resposta">
-                Acesse sua conta, consulte as vagas disponíveis,
-                escolha uma vaga livre, selecione seu veículo
-                cadastrado e confirme a reserva.
+                Acesse sua conta, consulte as vagas disponíveis, escolha uma vaga livre, selecione seu veículo cadastrado e confirme a reserva.
             </div>
 
             <button type="button" class="pergunta">
                 Como cancelo uma reserva?
                 <span>＋</span>
             </button>
-
             <div class="resposta">
-                Entre na sua conta, acesse "Minhas reservas",
-                localize a reserva desejada e utilize a opção
-                de cancelamento, quando disponível.
+                Entre na sua conta, acesse "Minhas reservas", localize a reserva desejada e utilize a opção de cancelamento, quando disponível.
             </div>
 
             <button type="button" class="pergunta">
                 Onde vejo minhas reservas?
                 <span>＋</span>
             </button>
-
             <div class="resposta">
-                Faça login no Park Point e acesse a opção
-                "Minhas reservas" no painel da sua conta.
-                Lá você poderá consultar suas reservas.
+                Faça login no Park Point e acesse a opção "Minhas reservas" no painel da sua conta. Lá você poderá consultar suas reservas.
             </div>
 
             <div class="ajuda-contato">
                 Não encontrou sua resposta?
                 <br>
-                <a href="#contato" id="linkContatoAjuda">
-                    Entre em contato conosco
-                </a>
+                <a href="#contato" id="linkContatoAjuda">Entre em contato conosco</a>
             </div>
-
         </div>
-
     </div>
 
     <!-- BOTÃO FLUTUANTE -->
-    <button
-        type="button"
-        class="ajuda-botao"
-        id="abrirAjuda"
-        aria-label="Abrir central de ajuda"
-        aria-expanded="false"
-    >
-        ?
-    </button>
+    <button type="button" class="ajuda-botao" id="abrirAjuda" aria-label="Abrir central de ajuda" aria-expanded="false">?</button>
 
     <!-- RODAPÉ -->
     <footer>
-        <p>
-            © 2026 Park Point — Sistema de Estacionamento
-        </p>
+        <p>© 2026 Park Point — Sistema de Estacionamento</p>
     </footer>
 
     <!-- JAVASCRIPT -->
     <script>
         document.addEventListener("DOMContentLoaded", function () {
-
             // Proteção contra cliques duplicados no contato.
-            const formulario = document.querySelector(
-                'form[action="enviar-contato.php"]'
-            );
+            const formulario = document.querySelector('form[action="enviar-contato.php"]');
 
             if (formulario) {
                 formulario.addEventListener("submit", function (event) {
-
                     if (formulario.dataset.enviando === "true") {
                         event.preventDefault();
                         return;
                     }
 
                     formulario.dataset.enviando = "true";
-
-                    const botao = formulario.querySelector(
-                        'button[type="submit"]'
-                    );
+                    const botao = formulario.querySelector('button[type="submit"]');
 
                     if (botao) {
                         botao.disabled = true;
@@ -968,11 +781,7 @@ if (empty($_SESSION["contato_token"])) {
 
             botaoAbrir.addEventListener("click", function () {
                 const aberto = painel.classList.toggle("aberto");
-
-                botaoAbrir.setAttribute(
-                    "aria-expanded",
-                    aberto ? "true" : "false"
-                );
+                botaoAbrir.setAttribute("aria-expanded", aberto ? "true" : "false");
             });
 
             botaoFechar.addEventListener("click", fecharPainel);
@@ -981,9 +790,7 @@ if (empty($_SESSION["contato_token"])) {
             const perguntas = document.querySelectorAll(".pergunta");
 
             perguntas.forEach(function (pergunta) {
-
                 pergunta.addEventListener("click", function () {
-
                     const resposta = pergunta.nextElementSibling;
                     const estavaAberta = resposta.classList.contains("visivel");
 
@@ -1002,14 +809,10 @@ if (empty($_SESSION["contato_token"])) {
                         pergunta.querySelector("span").textContent = "−";
                     }
                 });
-
             });
 
             // Fecha a ajuda e leva o usuário ao formulário de contato.
-            document.getElementById("linkContatoAjuda").addEventListener(
-                "click",
-                fecharPainel
-            );
+            document.getElementById("linkContatoAjuda").addEventListener("click", fecharPainel);
 
             // Fecha com a tecla ESC.
             document.addEventListener("keydown", function (event) {
@@ -1017,9 +820,8 @@ if (empty($_SESSION["contato_token"])) {
                     fecharPainel();
                 }
             });
-
         });
     </script>
-
 </body>
 </html>
+s

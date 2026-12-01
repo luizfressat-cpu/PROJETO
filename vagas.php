@@ -1,77 +1,163 @@
 
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
+// Impede o armazenamento de informações privadas no cache.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica a autenticação.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
 
-function h($valor) {
-    return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
-}
-
-/* Busca os estacionamentos disponíveis */
-if ($perfil === "admin") {
-    $stmt = $pdo->prepare("
-        SELECT id, nome, endereco, valor_hora
-        FROM estabelecimentos
-        WHERE usuario_id = ?
-        ORDER BY nome
-    ");
-    $stmt->execute([$usuario_id]);
-} else {
-    $stmt = $pdo->query("
-        SELECT id, nome, endereco, valor_hora
-        FROM estabelecimentos
-        ORDER BY nome
-    ");
-}
-
-$estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
+$perfil = "cliente";
+$nome = "Usuário";
+$estabelecimentos = [];
 $estabelecimento = null;
 $estabelecimento_id = 0;
 $vagas = [];
+$erro = "";
 
-if ($estabelecimentos) {
-    $estabelecimento_id = isset($_GET["estabelecimento"])
-        ? (int) $_GET["estabelecimento"]
-        : (int) $estabelecimentos[0]["id"];
-
-    foreach ($estabelecimentos as $est) {
-        if ((int) $est["id"] === $estabelecimento_id) {
-            $estabelecimento = $est;
-            break;
-        }
-    }
-
-    if (!$estabelecimento) {
-        $estabelecimento = $estabelecimentos[0];
-        $estabelecimento_id = (int) $estabelecimento["id"];
-    }
-
-    $stmt = $pdo->prepare("
-        SELECT id, numero, status
-        FROM vagas
-        WHERE estabelecimento_id = ?
-        ORDER BY numero
-    ");
-    $stmt->execute([$estabelecimento_id]);
-    $vagas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Protege a saída de informações.
+function h($valor): string
+{
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
+try {
+
+    // Busca os dados atuais do usuário no banco.
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([$usuario_id]);
+
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    // Encerra a sessão caso o usuário não exista mais.
+    if (!$usuarioAtual) {
+        header("Location: logout.php");
+        exit;
+    }
+
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
+
+    // Atualiza os dados da sessão.
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
+
+    // Busca os estacionamentos conforme o perfil.
+    if ($perfil === "admin") {
+
+        // Administrador visualiza somente seus próprios estabelecimentos.
+        $stmt = $pdo->prepare("
+            SELECT id, nome, endereco, valor_hora
+            FROM estabelecimentos
+            WHERE usuario_id = ?
+            ORDER BY nome
+        ");
+
+        $stmt->execute([$usuario_id]);
+
+    } else {
+
+        // Clientes e funcionários visualizam todos os estabelecimentos.
+        $stmt = $pdo->query("
+            SELECT id, nome, endereco, valor_hora
+            FROM estabelecimentos
+            ORDER BY nome
+        ");
+    }
+
+    $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Seleciona o estabelecimento solicitado.
+    if (!empty($estabelecimentos)) {
+
+        $id_solicitado = filter_input(
+            INPUT_GET,
+            "estabelecimento",
+            FILTER_VALIDATE_INT
+        );
+
+        $estabelecimento_id = (
+            $id_solicitado !== false &&
+            $id_solicitado !== null &&
+            $id_solicitado > 0
+        ) ? (int) $id_solicitado : (int) $estabelecimentos[0]["id"];
+
+        // Confirma que o estabelecimento pertence à lista permitida.
+        foreach ($estabelecimentos as $est) {
+
+            if ((int) $est["id"] === $estabelecimento_id) {
+                $estabelecimento = $est;
+                break;
+            }
+        }
+
+        // Seleciona o primeiro estabelecimento disponível
+        // caso o solicitado não exista ou não esteja autorizado.
+        if (!$estabelecimento) {
+            $estabelecimento = $estabelecimentos[0];
+            $estabelecimento_id = (int) $estabelecimento["id"];
+        }
+
+        // Busca somente as vagas do estabelecimento selecionado.
+        $stmt = $pdo->prepare("
+            SELECT id, numero, status
+            FROM vagas
+            WHERE estabelecimento_id = ?
+            ORDER BY numero
+        ");
+
+        $stmt->execute([$estabelecimento_id]);
+
+        $vagas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Erro ao carregar vagas: " . $e->getMessage()
+    );
+
+    http_response_code(500);
+
+    $erro = "Não foi possível carregar os estacionamentos. Tente novamente.";
+
+    $estabelecimentos = [];
+    $estabelecimento = null;
+    $vagas = [];
+}
+
+// Define o painel conforme o perfil atualizado.
 if ($perfil === "admin") {
+
     $painel_url = "admin.php";
     $painel_nome = "Painel administrativo";
+
 } elseif ($perfil === "funcionario") {
+
     $painel_url = "funcionario.php";
     $painel_nome = "Painel do funcionário";
+
 } else {
+
     $painel_url = "dashboard.php";
     $painel_nome = "Painel do cliente";
 }
@@ -494,7 +580,14 @@ if ($perfil === "admin") {
         <?php endif; ?>
     </div>
 
-    <?php if (!$estabelecimentos): ?>
+    <?php if ($erro !== ""): ?>
+
+        <section class="cartao sem-estacionamento">
+            <h2>Não foi possível carregar as vagas</h2>
+            <p><?= h($erro) ?></p>
+        </section>
+
+    <?php elseif (!$estabelecimentos): ?>
 
         <section class="cartao sem-estacionamento">
             <h2>Nenhum estacionamento cadastrado</h2>

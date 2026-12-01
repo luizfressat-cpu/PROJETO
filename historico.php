@@ -1,25 +1,67 @@
 
+
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
+// Impede o cache de informações privadas.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica se o usuário está autenticado.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
-$nome = $_SESSION["usuario_nome"] ?? "Usuário";
 
+$perfil = "cliente";
+$nome = "Usuário";
 $historico = [];
 $erro = null;
 
-function h($valor): string {
-    return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
+function h($valor): string
+{
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
 try {
+
+    // Busca os dados atuais do usuário.
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    // Encerra a sessão se a conta não existir mais.
+    if (!$usuarioAtual) {
+        $_SESSION = [];
+        session_destroy();
+
+        header("Location: entrar.php");
+        exit;
+    }
+
+    // Atualiza nome e perfil com os dados do banco.
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
+
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
+
+    // Busca somente os estacionamentos finalizados
+    // pertencentes aos veículos do usuário.
     $sql = "
         SELECT
             e.id,
@@ -30,8 +72,10 @@ try {
             ve.modelo,
             ve.cor
         FROM estacionamentos e
-        INNER JOIN vagas v ON e.vaga_id = v.id
-        INNER JOIN veiculos ve ON e.veiculo_id = ve.id
+        INNER JOIN vagas v
+            ON e.vaga_id = v.id
+        INNER JOIN veiculos ve
+            ON e.veiculo_id = ve.id
         WHERE ve.usuario_id = ?
           AND e.saida IS NOT NULL
         ORDER BY e.saida DESC
@@ -39,13 +83,21 @@ try {
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$usuario_id]);
+
     $historico = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-} catch (PDOException $e) {
-    error_log("Erro ao carregar histórico: " . $e->getMessage());
+} catch (Throwable $e) {
+
+    error_log(
+        "Erro ao carregar histórico: " . $e->getMessage()
+    );
+
+    http_response_code(500);
+
     $erro = "Não foi possível carregar o histórico. Tente novamente.";
 }
 ?>
+
 
 <!DOCTYPE html>
 <html lang="pt-BR">

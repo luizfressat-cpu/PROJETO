@@ -1,15 +1,16 @@
 
 
+
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
 // Impede o armazenamento de informações privadas no cache.
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-// Verifica o login.
+// Verifica a autenticação.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
@@ -19,7 +20,10 @@ $usuario_id = (int) $_SESSION["usuario_id"];
 
 $reservas = [];
 $erro = "";
+$nome = "Usuário";
+$perfil = "cliente";
 
+// Protege a saída de informações.
 function h($valor): string
 {
     return htmlspecialchars(
@@ -40,9 +44,10 @@ try {
     ");
 
     $stmt->execute([$usuario_id]);
+
     $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    // Encerra a sessão se o usuário não existir mais.
+    // Encerra o acesso se o usuário não existir mais.
     if (!$usuarioAtual) {
         header("Location: logout.php");
         exit;
@@ -55,10 +60,16 @@ try {
     $_SESSION["usuario_nome"] = $nome;
     $_SESSION["perfil"] = $perfil;
 
-    // Gera token CSRF para finalizar estacionamento.
-    if (empty($_SESSION["csrf_token"])) {
+    // Gera ou recupera o token CSRF.
+    if (
+        !isset($_SESSION["csrf_token"]) ||
+        !is_string($_SESSION["csrf_token"]) ||
+        $_SESSION["csrf_token"] === ""
+    ) {
         $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
     }
+
+    $csrf_token = $_SESSION["csrf_token"];
 
     // Busca somente as movimentações dos veículos do usuário.
     $sql = "
@@ -77,7 +88,10 @@ try {
             ON e.veiculo_id = ve.id
         WHERE ve.usuario_id = ?
         ORDER BY
-            CASE WHEN e.saida IS NULL THEN 0 ELSE 1 END,
+            CASE
+                WHEN e.saida IS NULL THEN 0
+                ELSE 1
+            END,
             e.id DESC
     ";
 
@@ -88,19 +102,28 @@ try {
 
 } catch (Throwable $e) {
 
-    error_log("Erro ao carregar reservas: " . $e->getMessage());
+    error_log(
+        "Erro ao carregar reservas: " . $e->getMessage()
+    );
+
+    http_response_code(500);
 
     $erro = "Não foi possível carregar suas movimentações. Tente novamente.";
 }
 
-// Define o painel de acordo com o perfil atualizado.
+// Define o painel conforme o perfil atualizado.
 if ($perfil === "admin") {
+
     $painel_url = "admin.php";
     $painel_nome = "Painel administrativo";
+
 } elseif ($perfil === "funcionario") {
+
     $painel_url = "funcionario.php";
     $painel_nome = "Painel do funcionário";
+
 } else {
+
     $painel_url = "dashboard.php";
     $painel_nome = "Painel do cliente";
 }

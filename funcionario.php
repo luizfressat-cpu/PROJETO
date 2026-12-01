@@ -28,7 +28,6 @@ try {
     }
 
     $perfil = (string) $usuario["perfil"];
-
     $_SESSION["perfil"] = $perfil;
     $_SESSION["usuario_nome"] = $usuario["nome"];
 
@@ -63,11 +62,11 @@ $erro = "";
 $totalVagas = 0;
 $vagasLivres = 0;
 $vagasOcupadas = 0;
-$vagas = [];
-$veiculosEstacionados = [];
+
+$estabelecimentosPainel = [];
 
 try {
-    // Estatísticas gerais das vagas.
+    // Estatísticas gerais de todos os estacionamentos.
     $stmt = $pdo->query("
         SELECT
             COUNT(*) AS total,
@@ -88,34 +87,97 @@ try {
     $vagasLivres = (int) ($estatisticas["livres"] ?? 0);
     $vagasOcupadas = (int) ($estatisticas["ocupadas"] ?? 0);
 
-    // Veículos com estacionamento ativo.
+    // Busca todos os estabelecimentos e suas estatísticas.
+    $stmt = $pdo->query("
+        SELECT
+            e.id,
+            e.nome,
+            COUNT(v.id) AS total_vagas,
+            COALESCE(
+                SUM(CASE WHEN v.status = 'livre' THEN 1 ELSE 0 END),
+                0
+            ) AS vagas_livres,
+            COALESCE(
+                SUM(CASE WHEN v.status = 'ocupada' THEN 1 ELSE 0 END),
+                0
+            ) AS vagas_ocupadas
+        FROM estabelecimentos e
+        LEFT JOIN vagas v
+            ON v.estabelecimento_id = e.id
+        GROUP BY e.id, e.nome
+        ORDER BY e.nome ASC
+    ");
+
+    $estabelecimentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($estabelecimentos as $estabelecimento) {
+        $id = (int) $estabelecimento["id"];
+
+        $estabelecimentosPainel[$id] = [
+            "id" => $id,
+            "nome" => $estabelecimento["nome"],
+            "total_vagas" => (int) $estabelecimento["total_vagas"],
+            "vagas_livres" => (int) $estabelecimento["vagas_livres"],
+            "vagas_ocupadas" => (int) $estabelecimento["vagas_ocupadas"],
+            "vagas" => [],
+            "veiculos" => []
+        ];
+    }
+
+    // Busca as vagas vinculadas a cada estabelecimento.
+    $stmt = $pdo->query("
+        SELECT
+            v.id,
+            v.numero,
+            v.status,
+            v.estabelecimento_id
+        FROM vagas v
+        INNER JOIN estabelecimentos e
+            ON e.id = v.estabelecimento_id
+        ORDER BY e.nome ASC, v.numero ASC
+    ");
+
+    $vagas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($vagas as $vaga) {
+        $estabelecimentoId = (int) $vaga["estabelecimento_id"];
+
+        if (isset($estabelecimentosPainel[$estabelecimentoId])) {
+            $estabelecimentosPainel[$estabelecimentoId]["vagas"][] = $vaga;
+        }
+    }
+
+    // Busca veículos estacionados e identifica seu estabelecimento.
     $stmt = $pdo->query("
         SELECT
             e.id,
             e.entrada,
             v.numero AS vaga,
+            v.estabelecimento_id,
+            est.nome AS estabelecimento,
             ve.placa,
             ve.modelo,
             ve.cor
         FROM estacionamentos e
         INNER JOIN vagas v
             ON v.id = e.vaga_id
+        INNER JOIN estabelecimentos est
+            ON est.id = v.estabelecimento_id
         INNER JOIN veiculos ve
             ON ve.id = e.veiculo_id
         WHERE e.saida IS NULL
-        ORDER BY e.entrada DESC
+        ORDER BY est.nome ASC, e.entrada DESC
     ");
 
     $veiculosEstacionados = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Mapa de vagas.
-    $stmt = $pdo->query("
-        SELECT id, numero, status
-        FROM vagas
-        ORDER BY numero
-    ");
+    foreach ($veiculosEstacionados as $veiculo) {
+        $estabelecimentoId = (int) $veiculo["estabelecimento_id"];
 
-    $vagas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (isset($estabelecimentosPainel[$estabelecimentoId])) {
+            $estabelecimentosPainel[$estabelecimentoId]["veiculos"][] = $veiculo;
+        }
+    }
 
 } catch (Throwable $e) {
     error_log("Erro no painel do funcionário: " . $e->getMessage());
@@ -343,18 +405,65 @@ try {
             color: var(--vermelho);
         }
 
-        .secao {
+        .estabelecimento {
+            margin-bottom: 28px;
             padding: 25px;
-            margin-bottom: 25px;
             background: var(--branco);
             border: 1px solid var(--borda);
             border-radius: 16px;
             box-shadow: 0 4px 16px rgba(23, 32, 51, .04);
         }
 
-        .secao h2 {
-            margin-bottom: 20px;
-            font-size: 19px;
+        .estabelecimento-cabecalho {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            flex-wrap: wrap;
+            padding-bottom: 18px;
+            margin-bottom: 22px;
+            border-bottom: 1px solid var(--borda);
+        }
+
+        .estabelecimento-cabecalho h2 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .estabelecimento-cabecalho p {
+            margin-top: 5px;
+            color: var(--cinza);
+            font-size: 12px;
+        }
+
+        .resumo-estabelecimento {
+            display: flex;
+            gap: 9px;
+            flex-wrap: wrap;
+        }
+
+        .resumo-estabelecimento span {
+            padding: 6px 10px;
+            border-radius: 20px;
+            background: #F1F5F9;
+            color: var(--texto);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .resumo-estabelecimento .livre {
+            background: #F0FDF4;
+            color: var(--verde);
+        }
+
+        .resumo-estabelecimento .ocupada {
+            background: #FEF2F2;
+            color: var(--vermelho);
+        }
+
+        .subtitulo {
+            margin: 22px 0 15px;
+            font-size: 16px;
             font-weight: 600;
         }
 
@@ -406,7 +515,7 @@ try {
 
         table {
             width: 100%;
-            min-width: 700px;
+            min-width: 760px;
             border-collapse: collapse;
         }
 
@@ -445,7 +554,7 @@ try {
         }
 
         .vazio {
-            padding: 22px 0;
+            padding: 18px 0;
             text-align: center;
             color: var(--cinza);
             font-size: 13px;
@@ -485,7 +594,7 @@ try {
                 margin-top: 25px;
             }
 
-            .secao {
+            .estabelecimento {
                 padding: 19px;
             }
 
@@ -571,6 +680,8 @@ try {
         </div>
     <?php endif; ?>
 
+    <h2 class="secao-titulo">Visão geral do sistema</h2>
+
     <section class="estatisticas">
 
         <div class="cartao">
@@ -590,142 +701,179 @@ try {
 
     </section>
 
-    <section class="secao">
+    <h2 class="secao-titulo">Estacionamentos cadastrados</h2>
 
-        <h2>Mapa de vagas</h2>
+    <?php if (empty($estabelecimentosPainel)): ?>
 
-        <?php if (empty($vagas)): ?>
+        <section class="estabelecimento">
+            <p class="vazio">
+                Nenhum estacionamento cadastrado no sistema.
+            </p>
+        </section>
 
-            <p class="vazio">Nenhuma vaga cadastrada.</p>
+    <?php else: ?>
 
-        <?php else: ?>
+        <?php foreach ($estabelecimentosPainel as $estabelecimento): ?>
 
-            <div class="grade-vagas">
+            <section class="estabelecimento">
 
-                <?php foreach ($vagas as $vaga): ?>
+                <div class="estabelecimento-cabecalho">
 
-                    <?php
-                    $status = (string) $vaga["status"];
-
-                    if ($status === "livre") {
-                        $classe = "livre";
-                        $descricao = "LIVRE";
-                    } elseif ($status === "ocupada") {
-                        $classe = "ocupada";
-                        $descricao = "OCUPADA";
-                    } else {
-                        $classe = "outra";
-                        $descricao = strtoupper($status);
-                    }
-                    ?>
-
-                    <div class="vaga <?= h($classe) ?>">
-
-                        <strong>
-                            Vaga <?= h($vaga["numero"]) ?>
-                        </strong>
-
-                        <span><?= h($descricao) ?></span>
-
+                    <div>
+                        <h2>🅿️ <?= h($estabelecimento["nome"]) ?></h2>
+                        <p>
+                            Acompanhamento individual deste estacionamento
+                        </p>
                     </div>
 
-                <?php endforeach; ?>
+                    <div class="resumo-estabelecimento">
+                        <span>
+                            <?= $estabelecimento["total_vagas"] ?> vagas
+                        </span>
 
-            </div>
+                        <span class="livre">
+                            <?= $estabelecimento["vagas_livres"] ?> livres
+                        </span>
 
-        <?php endif; ?>
+                        <span class="ocupada">
+                            <?= $estabelecimento["vagas_ocupadas"] ?> ocupadas
+                        </span>
+                    </div>
 
-    </section>
+                </div>
 
-    <section class="secao">
+                <h3 class="subtitulo">Mapa de vagas</h3>
 
-        <h2>Veículos estacionados</h2>
+                <?php if (empty($estabelecimento["vagas"])): ?>
 
-        <?php if (empty($veiculosEstacionados)): ?>
+                    <p class="vazio">
+                        Este estacionamento ainda não possui vagas cadastradas.
+                    </p>
 
-            <p class="vazio">
-                Não há veículos estacionados no momento.
-            </p>
+                <?php else: ?>
 
-        <?php else: ?>
+                    <div class="grade-vagas">
 
-            <div class="tabela-container">
+                        <?php foreach ($estabelecimento["vagas"] as $vaga): ?>
 
-                <table>
+                            <?php
+                            $status = (string) $vaga["status"];
 
-                    <thead>
-                        <tr>
-                            <th>Placa</th>
-                            <th>Modelo</th>
-                            <th>Cor</th>
-                            <th>Vaga</th>
-                            <th>Entrada</th>
-                            <th>Ação</th>
-                        </tr>
-                    </thead>
+                            if ($status === "livre") {
+                                $classe = "livre";
+                                $descricao = "LIVRE";
+                            } elseif ($status === "ocupada") {
+                                $classe = "ocupada";
+                                $descricao = "OCUPADA";
+                            } else {
+                                $classe = "outra";
+                                $descricao = strtoupper($status);
+                            }
+                            ?>
 
-                    <tbody>
+                            <div class="vaga <?= h($classe) ?>">
+                                <strong>
+                                    Vaga <?= h($vaga["numero"]) ?>
+                                </strong>
 
-                        <?php foreach ($veiculosEstacionados as $veiculo): ?>
-
-                            <tr>
-
-                                <td><?= h($veiculo["placa"]) ?></td>
-                                <td><?= h($veiculo["modelo"]) ?></td>
-                                <td><?= h($veiculo["cor"]) ?></td>
-                                <td><?= h($veiculo["vaga"]) ?></td>
-
-                                <td>
-                                    <?php
-                                    $timestamp = strtotime($veiculo["entrada"] ?? "");
-
-                                    echo $timestamp
-                                        ? date("d/m/Y H:i", $timestamp)
-                                        : h($veiculo["entrada"]);
-                                    ?>
-                                </td>
-
-                                <td>
-
-                                    <form
-                                        method="POST"
-                                        action="cancelar-reserva.php"
-                                        onsubmit="return confirm('Deseja registrar a saída deste veículo?');"
-                                    >
-
-                                        <input
-                                            type="hidden"
-                                            name="id"
-                                            value="<?= (int) $veiculo["id"] ?>"
-                                        >
-
-                                        <input
-                                            type="hidden"
-                                            name="csrf_token"
-                                            value="<?= h($_SESSION["csrf_token"]) ?>"
-                                        >
-
-                                        <button class="btn-saida" type="submit">
-                                            Registrar saída
-                                        </button>
-
-                                    </form>
-
-                                </td>
-
-                            </tr>
+                                <span><?= h($descricao) ?></span>
+                            </div>
 
                         <?php endforeach; ?>
 
-                    </tbody>
+                    </div>
 
-                </table>
+                <?php endif; ?>
 
-            </div>
+                <h3 class="subtitulo">Veículos estacionados</h3>
 
-        <?php endif; ?>
+                <?php if (empty($estabelecimento["veiculos"])): ?>
 
-    </section>
+                    <p class="vazio">
+                        Não há veículos estacionados neste estabelecimento.
+                    </p>
+
+                <?php else: ?>
+
+                    <div class="tabela-container">
+
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Placa</th>
+                                    <th>Modelo</th>
+                                    <th>Cor</th>
+                                    <th>Vaga</th>
+                                    <th>Entrada</th>
+                                    <th>Ação</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                <?php foreach ($estabelecimento["veiculos"] as $veiculo): ?>
+
+                                    <tr>
+
+                                        <td><?= h($veiculo["placa"]) ?></td>
+                                        <td><?= h($veiculo["modelo"]) ?></td>
+                                        <td><?= h($veiculo["cor"]) ?></td>
+                                        <td><?= h($veiculo["vaga"]) ?></td>
+
+                                        <td>
+                                            <?php
+                                            $timestamp = strtotime($veiculo["entrada"] ?? "");
+
+                                            echo $timestamp
+                                                ? date("d/m/Y H:i", $timestamp)
+                                                : h($veiculo["entrada"]);
+                                            ?>
+                                        </td>
+
+                                        <td>
+                                            <form
+                                                method="POST"
+                                                action="cancelar-reserva.php"
+                                                onsubmit="return confirm('Deseja registrar a saída deste veículo?');"
+                                            >
+
+                                                <input
+                                                    type="hidden"
+                                                    name="id"
+                                                    value="<?= (int) $veiculo["id"] ?>"
+                                                >
+
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= h($_SESSION["csrf_token"]) ?>"
+                                                >
+
+                                                <button class="btn-saida" type="submit">
+                                                    Registrar saída
+                                                </button>
+
+                                            </form>
+                                        </td>
+
+                                    </tr>
+
+                                <?php endforeach; ?>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                <?php endif; ?>
+
+            </section>
+
+        <?php endforeach; ?>
+
+    <?php endif; ?>
 
 </main>
 

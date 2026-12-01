@@ -3,12 +3,28 @@
 require_once __DIR__ . "/iniciar_sessao.php";
 require_once "conexao.php";
 
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
-// Confere o perfil atualizado no banco.
+$usuario_id = filter_var(
+    $_SESSION["usuario_id"],
+    FILTER_VALIDATE_INT,
+    ["options" => ["min_range" => 1]]
+);
+
+if ($usuario_id === false || $usuario_id === null) {
+    session_unset();
+    session_destroy();
+    header("Location: entrar.php");
+    exit;
+}
+
 try {
     $stmt = $pdo->prepare("
         SELECT nome, perfil
@@ -17,7 +33,7 @@ try {
         LIMIT 1
     ");
 
-    $stmt->execute([(int) $_SESSION["usuario_id"]]);
+    $stmt->execute([$usuario_id]);
     $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$usuario) {
@@ -27,7 +43,9 @@ try {
         exit;
     }
 
-    $_SESSION["perfil"] = $usuario["perfil"];
+    $perfil = (string) $usuario["perfil"];
+
+    $_SESSION["perfil"] = $perfil;
     $_SESSION["usuario_nome"] = $usuario["nome"];
 
 } catch (Throwable $e) {
@@ -36,18 +54,36 @@ try {
     exit("Não foi possível validar seu acesso. Tente novamente.");
 }
 
-if ($_SESSION["perfil"] !== "admin") {
+if ($perfil !== "admin") {
     header("Location: dashboard.php");
     exit;
 }
 
-// Proteção CSRF.
-if (empty($_SESSION["csrf_token"])) {
+if (
+    !isset($_SESSION["csrf_token"]) ||
+    !is_string($_SESSION["csrf_token"]) ||
+    strlen($_SESSION["csrf_token"]) !== 64
+) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
+
+function postTexto(string $campo): string
+{
+    $valor = $_POST[$campo] ?? "";
+
+    if (!is_string($valor) && !is_numeric($valor)) {
+        return "";
+    }
+
+    return trim((string) $valor);
 }
 
 function h($valor): string
 {
+    if (!is_scalar($valor) && $valor !== null) {
+        return "";
+    }
+
     return htmlspecialchars(
         (string) ($valor ?? ""),
         ENT_QUOTES,
@@ -55,39 +91,10 @@ function h($valor): string
     );
 }
 
-// Validação dos dígitos verificadores do CNPJ.
+// Para demonstração: aceita qualquer CNPJ com 14 dígitos.
 function cnpjValido(string $cnpj): bool
 {
-    // CNPJ fictício reservado para demonstração do Park Point.
-    if ($cnpj === "00000000000000") {
-        return true;
-    }
-
-    if (strlen($cnpj) !== 14 || preg_match('/^(\d)\1{13}$/', $cnpj)) {
-        return false;
-    }
-
-    $calcularDigito = function (string $base, array $pesos): int {
-        $soma = 0;
-
-        foreach ($pesos as $i => $peso) {
-            $soma += (int) $base[$i] * $peso;
-        }
-
-        $resto = $soma % 11;
-
-        return $resto < 2 ? 0 : 11 - $resto;
-    };
-
-    $pesos1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    $primeiroDigito = $calcularDigito(substr($cnpj, 0, 12), $pesos1);
-
-    $base = substr($cnpj, 0, 12) . $primeiroDigito;
-
-    $pesos2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    $segundoDigito = $calcularDigito($base, $pesos2);
-
-    return substr($cnpj, 12, 2) === $primeiroDigito . $segundoDigito;
+    return preg_match('/^\d{14}$/', $cnpj) === 1;
 }
 
 $mensagem = "";
@@ -95,29 +102,31 @@ $tipoMensagem = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $nome = trim($_POST["nome"] ?? "");
-    $cnpj = preg_replace('/\D/', '', $_POST["cnpj"] ?? "");
-    $endereco = trim($_POST["endereco"] ?? "");
-    $telefone = trim($_POST["telefone"] ?? "");
-    $abertura = trim($_POST["horario_abertura"] ?? "");
-    $fechamento = trim($_POST["horario_fechamento"] ?? "");
+    $nome = postTexto("nome");
 
-    $valorHora = str_replace(
-        ",",
-        ".",
-        trim($_POST["valor_hora"] ?? "")
-    );
+    $cnpjInformado = postTexto("cnpj");
+    $cnpj = preg_replace('/\D/', '', $cnpjInformado);
+
+    $endereco = postTexto("endereco");
+    $telefone = postTexto("telefone");
+
+    $abertura = postTexto("horario_abertura");
+    $fechamento = postTexto("horario_fechamento");
+
+    $valorHora = str_replace(",", ".", postTexto("valor_hora"));
 
     $totalVagas = filter_var(
-        $_POST["total_vagas"] ?? null,
+        postTexto("total_vagas"),
         FILTER_VALIDATE_INT
     );
 
     $tokenRecebido = $_POST["csrf_token"] ?? "";
+    $tokenSessao = $_SESSION["csrf_token"];
 
     if (
         !is_string($tokenRecebido) ||
-        !hash_equals($_SESSION["csrf_token"], $tokenRecebido)
+        !is_string($tokenSessao) ||
+        !hash_equals($tokenSessao, $tokenRecebido)
     ) {
         $mensagem = "Sua sessão expirou. Atualize a página e tente novamente.";
         $tipoMensagem = "erro";
@@ -143,7 +152,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $tipoMensagem = "erro";
 
     } elseif (!cnpjValido($cnpj)) {
-        $mensagem = "Informe um CNPJ válido.";
+        $mensagem = "Informe um CNPJ com exatamente 14 números.";
         $tipoMensagem = "erro";
 
     } elseif (
@@ -170,29 +179,26 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $tipoMensagem = "erro";
 
     } else {
-
         try {
             $pdo->beginTransaction();
 
-            // Verifica se o CNPJ já está cadastrado.
             $stmt = $pdo->prepare("
                 SELECT id
                 FROM estabelecimentos
                 WHERE cnpj = ?
                 LIMIT 1
+                FOR UPDATE
             ");
 
             $stmt->execute([$cnpj]);
 
-            if ($stmt->fetch()) {
+            if ($stmt->fetch(PDO::FETCH_ASSOC)) {
                 $pdo->rollBack();
 
                 $mensagem = "Este CNPJ já está cadastrado.";
                 $tipoMensagem = "erro";
 
             } else {
-
-                // Cadastra o estabelecimento.
                 $stmt = $pdo->prepare("
                     INSERT INTO estabelecimentos (
                         usuario_id,
@@ -209,7 +215,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ");
 
                 $stmt->execute([
-                    (int) $_SESSION["usuario_id"],
+                    $usuario_id,
                     $nome,
                     $cnpj,
                     $endereco,
@@ -222,12 +228,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $estabelecimentoId = (int) $pdo->lastInsertId();
 
-                // Bloqueia e reaproveita vagas antigas sem estabelecimento.
                 $stmt = $pdo->query("
-                    SELECT id
-                    FROM vagas
-                    WHERE estabelecimento_id IS NULL
-                    ORDER BY numero ASC
+                    SELECT v.id
+                    FROM vagas v
+                    WHERE v.estabelecimento_id IS NULL
+                      AND v.status = 'livre'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM estacionamentos e
+                          WHERE e.vaga_id = v.id
+                      )
+                    ORDER BY v.numero ASC
                     FOR UPDATE
                 ");
 
@@ -242,7 +253,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     UPDATE vagas
                     SET estabelecimento_id = ?
                     WHERE id = ?
-                    AND estabelecimento_id IS NULL
+                      AND estabelecimento_id IS NULL
+                      AND status = 'livre'
                 ");
 
                 for ($i = 0; $i < $reaproveitar; $i++) {
@@ -250,20 +262,32 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $estabelecimentoId,
                         (int) $vagasAntigas[$i]
                     ]);
+
+                    if ($associar->rowCount() !== 1) {
+                        throw new RuntimeException(
+                            "Não foi possível associar uma vaga antiga."
+                        );
+                    }
                 }
 
-                // Cria somente as vagas que ainda faltam.
                 $faltam = $totalVagas - $reaproveitar;
 
                 if ($faltam > 0) {
-
                     $stmt = $pdo->query("
-                        SELECT COALESCE(MAX(numero), 0)
+                        SELECT numero
                         FROM vagas
+                        ORDER BY numero DESC
+                        LIMIT 1
                         FOR UPDATE
                     ");
 
-                    $numero = (int) $stmt->fetchColumn() + 1;
+                    $ultimoNumero = $stmt->fetchColumn();
+
+                    $numero = (
+                        $ultimoNumero === false
+                            ? 0
+                            : (int) $ultimoNumero
+                    ) + 1;
 
                     $novaVaga = $pdo->prepare("
                         INSERT INTO vagas (
@@ -289,16 +313,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $mensagem = "Estacionamento cadastrado com sucesso!";
                 $tipoMensagem = "sucesso";
 
-                // Renova o token após o cadastro.
                 $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
             }
-        } catch (Throwable $e) {
 
+        } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            error_log("Erro ao cadastrar estacionamento: " . $e->getMessage());
+            error_log(
+                "Erro ao cadastrar estacionamento: " . $e->getMessage()
+            );
 
             $mensagem = "Não foi possível cadastrar o estacionamento. Confira os dados e tente novamente.";
             $tipoMensagem = "erro";

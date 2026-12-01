@@ -1,9 +1,20 @@
 
+
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
-if (!isset($_SESSION["usuario_id"])) {
+// Impede o armazenamento de dados da página em cache.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica a autenticação.
+if (
+    !isset($_SESSION["usuario_id"]) ||
+    !filter_var($_SESSION["usuario_id"], FILTER_VALIDATE_INT) ||
+    (int) $_SESSION["usuario_id"] < 1
+) {
     header("Location: entrar.php");
     exit;
 }
@@ -30,6 +41,17 @@ try {
         exit;
     }
 
+    // Aceita somente os perfis previstos no sistema.
+    $perfisPermitidos = ["cliente", "funcionario", "admin"];
+
+    if (!in_array($usuarioAtual["perfil"], $perfisPermitidos, true)) {
+        $_SESSION = [];
+        session_destroy();
+
+        header("Location: entrar.php");
+        exit;
+    }
+
     $nome = $usuarioAtual["nome"];
     $perfil = $usuarioAtual["perfil"];
 
@@ -45,14 +67,22 @@ try {
 }
 
 // Gera token CSRF.
-if (empty($_SESSION["csrf_token"])) {
+if (
+    empty($_SESSION["csrf_token"]) ||
+    !is_string($_SESSION["csrf_token"])
+) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
 $csrf_token = $_SESSION["csrf_token"];
 
+// Escapa dados antes de exibi-los no HTML.
 function h($valor) {
-    return htmlspecialchars((string) ($valor ?? ""), ENT_QUOTES, "UTF-8");
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
 $erro = null;
@@ -60,16 +90,16 @@ $vaga = null;
 $veiculos = [];
 $estacionamentoAtivo = null;
 
+// Valida o identificador da vaga.
 $vaga_id = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 
-if (!$vaga_id || $vaga_id < 1) {
+if ($vaga_id === false || $vaga_id === null || $vaga_id < 1) {
 
     $erro = "A vaga informada é inválida.";
 
 } else {
 
     try {
-
         // Busca os dados da vaga e do estabelecimento.
         $stmt = $pdo->prepare("
             SELECT
@@ -92,15 +122,24 @@ if (!$vaga_id || $vaga_id < 1) {
 
         if (!$vaga) {
 
-            $erro = "Vaga não encontrada. Escolha outra vaga disponível.";
+            $erro = "Vaga não encontrada. Escolha outra vaga.";
 
         } elseif ($vaga["status"] !== "livre") {
 
             $erro = "Esta vaga não está mais disponível. Escolha outra vaga.";
 
+        } elseif (
+            !is_numeric($vaga["valor_hora"]) ||
+            !is_finite((float) $vaga["valor_hora"]) ||
+            (float) $vaga["valor_hora"] < 0
+        ) {
+
+            error_log("Valor por hora inválido na vaga ID: " . $vaga_id);
+            $erro = "Não foi possível carregar os dados da vaga.";
+
         } else {
 
-            // Busca somente veículos ativos do usuário.
+            // Busca somente veículos ativos pertencentes ao usuário.
             $stmt = $pdo->prepare("
                 SELECT id, placa, modelo, cor
                 FROM veiculos
@@ -155,6 +194,7 @@ if ($perfil === "admin") {
     $painel_nome = "Painel do cliente";
 }
 ?>
+
 
 <!DOCTYPE html>
 <html lang="pt-BR">

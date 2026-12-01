@@ -1,40 +1,100 @@
 
+
 <?php
 require_once __DIR__ . "/iniciar_sessao.php";
-require_once "conexao.php";
+require_once __DIR__ . "/conexao.php";
 
+// Impede o armazenamento de dados privados no cache.
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Verifica a autenticação.
 if (!isset($_SESSION["usuario_id"])) {
     header("Location: entrar.php");
     exit;
 }
 
 $usuario_id = (int) $_SESSION["usuario_id"];
-$perfil = $_SESSION["perfil"] ?? "cliente";
 
-// Gera token de segurança.
-if (empty($_SESSION["csrf_token"])) {
-    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+$perfil = "cliente";
+$nome = "Usuário";
+$veiculos = [];
+
+function h($valor): string
+{
+    return htmlspecialchars(
+        (string) ($valor ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
-$csrf_token = $_SESSION["csrf_token"];
+try {
 
-function h($valor) {
-    return htmlspecialchars((string) $valor, ENT_QUOTES, "UTF-8");
+    // Confere se a conta ainda existe e busca o perfil atualizado.
+    $stmt = $pdo->prepare("
+        SELECT id, nome, perfil
+        FROM usuarios
+        WHERE id = ?
+        LIMIT 1
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $usuarioAtual = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$usuarioAtual) {
+        $_SESSION = [];
+        session_destroy();
+
+        header("Location: entrar.php");
+        exit;
+    }
+
+    $nome = $usuarioAtual["nome"];
+    $perfil = $usuarioAtual["perfil"];
+
+    $_SESSION["usuario_nome"] = $nome;
+    $_SESSION["perfil"] = $perfil;
+
+    // Gera o token CSRF utilizado no formulário de exclusão.
+    if (
+        !isset($_SESSION["csrf_token"]) ||
+        !is_string($_SESSION["csrf_token"]) ||
+        $_SESSION["csrf_token"] === ""
+    ) {
+        $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+    }
+
+    $csrf_token = $_SESSION["csrf_token"];
+
+    // Busca somente os veículos ativos pertencentes ao usuário.
+    $stmt = $pdo->prepare("
+        SELECT id, placa, modelo, cor
+        FROM veiculos
+        WHERE usuario_id = ?
+          AND ativo = 1
+        ORDER BY id DESC
+    ");
+
+    $stmt->execute([$usuario_id]);
+    $veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Erro ao carregar veículos: " . $e->getMessage()
+    );
+
+    http_response_code(500);
+
+    exit(
+        "Não foi possível carregar seus veículos. "
+        . "Tente novamente mais tarde."
+    );
 }
 
-// Busca somente veículos ativos.
-$stmt = $pdo->prepare("
-    SELECT id, placa, modelo, cor
-    FROM veiculos
-    WHERE usuario_id = ?
-    AND ativo = 1
-    ORDER BY id DESC
-");
-
-$stmt->execute([$usuario_id]);
-$veiculos = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-// Define o painel conforme o perfil.
+// Define o painel de acordo com o perfil atualizado.
 if ($perfil === "admin") {
     $painel_url = "admin.php";
     $painel_nome = "Painel administrativo";
@@ -46,6 +106,7 @@ if ($perfil === "admin") {
     $painel_nome = "Painel do cliente";
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
