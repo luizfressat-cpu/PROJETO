@@ -566,19 +566,18 @@ if ($perfil === "admin") {
         <p>Escolha um estacionamento e veja quais vagas estão disponíveis.</p>
     </header>
 
-    <div class="painel-seletor">
-        <a href="<?= h($painel_url) ?>" class="atalho">
-            ← Voltar ao painel
-        </a>
+    
+<div class="painel-seletor">
+    <a href="<?= h($painel_url) ?>" class="atalho">
+        ← Voltar ao painel
+    </a>
 
-        <?php if ($perfil === "admin"): ?>
-            <a href="funcionario.php" class="atalho">Painel do funcionário</a>
-            <a href="dashboard.php" class="atalho">Painel do cliente</a>
-        <?php elseif ($perfil === "funcionario"): ?>
-            <a href="admin.php" class="atalho">Painel administrativo</a>
-            <a href="dashboard.php" class="atalho">Painel do cliente</a>
-        <?php endif; ?>
-    </div>
+    <?php if ($perfil === "admin"): ?>
+        <a href="funcionario.php" class="atalho">
+            Painel do funcionário
+        </a>
+    <?php endif; ?>
+</div>
 
     <?php if ($erro !== ""): ?>
 
